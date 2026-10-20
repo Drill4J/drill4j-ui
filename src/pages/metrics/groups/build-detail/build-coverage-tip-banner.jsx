@@ -52,7 +52,7 @@ export function BuildCoverageTipBanner() {
       icon={<PieChartOutlined />}
       visual={<MockCoverageVisual />}
       dismissAriaLabel="Dismiss build coverage tip"
-      style={{ marginTop: 0, marginBottom: 16 }}
+      style={{ marginTop: 16, marginBottom: 16 }}
     />
   )
 }

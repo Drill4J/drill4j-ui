@@ -13,20 +13,38 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useNavigate, useParams } from "react-router-dom"
-import { TestSessionsListView } from "../../../../components/metrics/test-sessions-list-view"
+import { useOutletContext, useNavigate, useParams } from "react-router-dom"
+import { TestProjectsSessionsTable } from "../../../../components/metrics/test-projects-sessions-table"
+import { TestingSummary } from "./build-info"
+import { useSectionFocusRef } from "./use-section-focus"
 
 export const BuildTestsPage = () => {
   const { groupId, buildId } = useParams()
   const navigate = useNavigate()
+  const sessionsRef = useSectionFocusRef("sessions")
+  const { sessionCount, testRunCount, statsLoading } = useOutletContext() ?? {}
 
-  const handleRowClick = (session) => {
+  const handleSessionClick = (session) => {
     navigate(
       `/metrics/${groupId}/test-sessions/${encodeURIComponent(session.testSessionId)}?buildId=${encodeURIComponent(buildId)}`
     )
   }
 
   return (
-    <TestSessionsListView groupId={groupId} buildId={buildId} onRowClick={handleRowClick} />
+    <div ref={sessionsRef} id="build-test-sessions" className="build-section-target">
+      <div className="build-info build-info--plain">
+        <TestingSummary
+          sessionCount={sessionCount}
+          testRunCount={testRunCount}
+          statsLoading={statsLoading}
+        />
+      </div>
+      <TestProjectsSessionsTable
+        groupId={groupId}
+        buildId={buildId}
+        tallSkeleton
+        onSessionClick={handleSessionClick}
+      />
+    </div>
   )
 }

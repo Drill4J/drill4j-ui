@@ -36,6 +36,17 @@ function resolveBreadcrumbLabel(match, labels) {
   return labels[breadcrumb] ?? breadcrumb
 }
 
+function resolveBreadcrumbPath(match) {
+  const breadcrumbPath = match.route.handle?.breadcrumbPath
+  if (breadcrumbPath == null) {
+    return match.pathname
+  }
+  if (typeof breadcrumbPath === "function") {
+    return breadcrumbPath({ params: match.params, pathname: match.pathname })
+  }
+  return breadcrumbPath
+}
+
 /**
  * Breadcrumb trail from matched metrics routes (`handle.breadcrumb`).
  * Uses matchRoutes (works with BrowserRouter — no data router required).
@@ -54,7 +65,7 @@ export function MetricsBreadcrumb({ labels = {}, currentLabel, style }) {
     .map((match, index) => ({
       key: `${match.pathname}-${index}`,
       label: resolveBreadcrumbLabel(match, labels),
-      path: match.pathname,
+      path: resolveBreadcrumbPath(match),
     }))
     .filter((item) => item.label != null)
 

@@ -15,7 +15,7 @@
  */
 import { useNavigate, useParams } from "react-router-dom"
 import { TestSessionsFiltersBar } from "../../../../components/metrics/test-sessions-filters-bar"
-import { TestSessionsListView } from "../../../../components/metrics/test-sessions-list-view"
+import { TestProjectsSessionsTable } from "../../../../components/metrics/test-projects-sessions-table"
 import { useTestSessionsSearchParams } from "../build-detail/use-test-sessions-search-params"
 
 export const TestSessionsPage = () => {
@@ -30,7 +30,7 @@ export const TestSessionsPage = () => {
     clearFilters,
   } = useTestSessionsSearchParams()
 
-  const handleRowClick = (session) => {
+  const handleSessionClick = (session) => {
     navigate(`/metrics/${groupId}/test-sessions/${encodeURIComponent(session.testSessionId)}`)
   }
 
@@ -50,7 +50,7 @@ export const TestSessionsPage = () => {
         onResultsChange={(value) => updateQueryParams({ results: value, page: 1 })}
         onClear={clearFilters}
       />
-      <TestSessionsListView groupId={groupId} onRowClick={handleRowClick} />
+      <TestProjectsSessionsTable groupId={groupId} onSessionClick={handleSessionClick} />
     </>
   )
 }

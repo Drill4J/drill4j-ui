@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { useMemo } from "react"
+import { InfoCircleOutlined } from "@ant-design/icons"
 import {
   Bar,
   BarChart,
@@ -29,7 +30,6 @@ import { buildTestTypeOverlap } from "./mock-data"
 
 const SHARED_COLOR = "#90caf9"
 const EXCLUSIVE_COLOR = "#2f8eea"
-const UNMARKED_COLOR = "#0c2438"
 const TRACK_COLOR = "#e8f1f7"
 
 const COVERAGE_BY_TYPE_HELP = (
@@ -51,8 +51,8 @@ const COVERAGE_BY_TYPE_HELP = (
         <b>Other</b> — coverage from tests that are not assigned a type.
       </li>
       <li>
-        <b>Unmarked</b> — all milestone coverage, including activity not tied to a
-        test (startup, health checks, and similar).
+        <b>Unmarked</b> — all coverage, including activity not tied to a test
+        (startup, health checks, and similar), split into exclusive and shared.
       </li>
     </ol>
     <p style={{ margin: 0 }}>
@@ -118,21 +118,13 @@ function ChartTooltip({ active, payload }) {
   if (!row) {
     return null
   }
-  if (row.kind === "unmarked") {
-    return (
-      <div className="test-type-stacked__tooltip">
-        <div className="test-type-stacked__tooltip-title">Unmarked</div>
-        <div>All milestone coverage, including activity not tied to a test.</div>
-        <div>
-          Total <b>{formatPct(row.typePercent)}</b>
-        </div>
-      </div>
-    )
-  }
   return (
     <div className="test-type-stacked__tooltip">
       <div className="test-type-stacked__tooltip-title">{row.name}</div>
       {row.kind === "other" ? <div>Tests that are not assigned a type.</div> : null}
+      {row.kind === "unmarked" ? (
+        <div>All coverage, including activity not tied to a test.</div>
+      ) : null}
       {row.exclusive > 0 ? (
         <div>
           Exclusive <b>{formatPct(row.exclusive)}</b>
@@ -154,9 +146,14 @@ function ChartTooltip({ active, payload }) {
  * @param {{
  *   coverageByTestType?: object[],
  *   milestoneCoverage?: { probesCovered?: number, probesTotal?: number },
+ *   title?: string,
  * }} props
  */
-export function TestTypeOverlapChart({ coverageByTestType = [], milestoneCoverage }) {
+export function TestTypeOverlapChart({
+  coverageByTestType = [],
+  milestoneCoverage,
+  title = "Coverage by test type",
+}) {
   const overlap = useMemo(
     () => buildTestTypeOverlap(coverageByTestType, milestoneCoverage),
     [coverageByTestType, milestoneCoverage]
@@ -167,22 +164,34 @@ export function TestTypeOverlapChart({ coverageByTestType = [], milestoneCoverag
   }
 
   const globalPercent = Number(overlap.totalCoveragePercent) || 0
+  const probesTotal = overlap.probesTotal || 1
+  let exclusiveProbes = 0
+  let sharedProbes = 0
+  ;(overlap.intersections ?? []).forEach((combo) => {
+    if ((combo.setIds?.length ?? 0) <= 1) {
+      exclusiveProbes += combo.size
+    } else {
+      sharedProbes += combo.size
+    }
+  })
+  const coveredProbes = (globalPercent / 100) * probesTotal
+  exclusiveProbes += Math.max(0, coveredProbes - exclusiveProbes - sharedProbes)
+  const unmarkedExclusive = Number(((exclusiveProbes / probesTotal) * 100).toFixed(1))
+  const unmarkedShared = Number(((sharedProbes / probesTotal) * 100).toFixed(1))
   const data = [
     ...overlap.stacked.map((item) => ({
       name: item.name,
       kind: item.id === "unmarked" ? "other" : "type",
       exclusive: item.exclusivePercent,
       shared: item.sharedPercent,
-      unmarked: 0,
       typePercent: item.typePercent,
       rest: Math.max(0, Number((100 - item.typePercent).toFixed(1))),
     })),
     {
       name: "Unmarked",
       kind: "unmarked",
-      exclusive: 0,
-      shared: 0,
-      unmarked: globalPercent,
+      exclusive: unmarkedExclusive,
+      shared: unmarkedShared,
       typePercent: globalPercent,
       rest: Math.max(0, Number((100 - globalPercent).toFixed(1))),
     },
@@ -192,13 +201,11 @@ export function TestTypeOverlapChart({ coverageByTestType = [], milestoneCoverag
 
   return (
     <div className="test-type-overlap">
-      <div className="test-type-overlap__head">
-        <span className="milestone-overview__kicker">Coverage by test type</span>
-        <TitleHelpTooltip
-          ariaLabel="About coverage by test type"
-          title={COVERAGE_BY_TYPE_HELP}
-        />
-      </div>
+      {title ? (
+        <div className="test-type-overlap__head">
+          <span className="milestone-overview__kicker">{title}</span>
+        </div>
+      ) : null}
 
       <div className="test-type-stacked">
         <ResponsiveContainer width="100%" height={chartHeight}>
@@ -230,7 +237,6 @@ export function TestTypeOverlapChart({ coverageByTestType = [], milestoneCoverag
             <Tooltip cursor={{ fill: "rgba(12, 36, 56, 0.04)" }} content={<ChartTooltip />} />
             <Bar dataKey="exclusive" stackId="cov" fill={EXCLUSIVE_COLOR} isAnimationActive={false} />
             <Bar dataKey="shared" stackId="cov" fill={SHARED_COLOR} isAnimationActive={false} />
-            <Bar dataKey="unmarked" stackId="cov" fill={UNMARKED_COLOR} isAnimationActive={false} />
             <Bar
               dataKey="rest"
               stackId="cov"
@@ -255,9 +261,16 @@ export function TestTypeOverlapChart({ coverageByTestType = [], milestoneCoverag
           <span>
             <i style={{ background: SHARED_COLOR }} /> Shared
           </span>
-          <span>
-            <i style={{ background: UNMARKED_COLOR }} /> Unmarked
-          </span>
+          <TitleHelpTooltip
+            ariaLabel="About coverage by test type"
+            title={COVERAGE_BY_TYPE_HELP}
+            className="title-help-tooltip__trigger--flush"
+          >
+            <button type="button" className="test-type-stacked__legend-help">
+              <InfoCircleOutlined aria-hidden />
+              Help
+            </button>
+          </TitleHelpTooltip>
         </div>
       </div>
     </div>

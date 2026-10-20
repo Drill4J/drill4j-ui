@@ -16,7 +16,7 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from "react"
 import { useSearchParams } from "react-router-dom"
 import axios from "axios"
-import { Typography, Spin, InputNumber, Select, Checkbox, Divider } from "antd"
+import { Typography, Spin, InputNumber, Checkbox, Divider } from "antd"
 
 import { normalizeTreemapRoots, buildNodeMap, layoutTreemap } from "./layout"
 import { drawTreemap, drawHoverOverlay } from "./canvas-renderer"
@@ -27,9 +27,8 @@ import { TreemapTooltip } from "./tooltip"
 import { buildBreadcrumbPath, TreemapBreadcrumbs } from "./breadcrumbs.jsx"
 import { resolveScopeFromNode, canDrillIntoNode } from "./node-scope"
 import { COVERAGE_LIST_QUERY_KEYS } from "../../../modules/metrics/query-params"
+import { useTreemapColorblindMode } from "../../../modules/preferences/treemap-palette-storage"
 import { TitleHelpTooltip } from "../../metrics/title-help-tooltip"
-
-const { Option } = Select
 
 const DEFAULT_MAX_DEPTH = 3
 const DEFAULT_HIGHLIGHT_THRESHOLD_PERCENTAGE = 50
@@ -49,15 +48,18 @@ export const CoverageTreemapCanvas = ({
   onMethodSelect,
   onMethodNavigate,
   forceMaxDepth,
+  showMaxDepth = true,
+  showHighlightThreshold = true,
   onNodeContextMenu,
   paintStrategy = coveragePaintStrategy,
   showColorbar = true,
   modeChrome,
+  renderTooltip,
 }) => {
   const [data, setData] = useState([])
   const [error, setError] = useState("")
   const [maxDepth, setMaxDepth] = useState(forceMaxDepth ?? DEFAULT_MAX_DEPTH)
-  const [colorblindMode, setColorblindMode] = useState("DEFAULT")
+  const colorblindMode = useTreemapColorblindMode()
   const [highlightEnabled, setHighlightEnabled] = useState(false)
   const [highlightThreshold, setHighlightThreshold] = useState(DEFAULT_HIGHLIGHT_THRESHOLD_PERCENTAGE)
   const [loading, setLoading] = useState(true)
@@ -266,10 +268,12 @@ export const CoverageTreemapCanvas = ({
       setTooltip({
         x: event.clientX,
         y: event.clientY,
-        ...formatTooltipContent(hit.node, hit.coverageRatio),
+        ...(renderTooltip
+          ? { content: renderTooltip(hit.node, hit.coverageRatio) }
+          : formatTooltipContent(hit.node, hit.coverageRatio)),
       })
     },
-    [getHit]
+    [getHit, renderTooltip]
   )
 
   const handleMouseLeave = useCallback(() => {
@@ -500,75 +504,63 @@ export const CoverageTreemapCanvas = ({
               </div>
             </div>
           )}
-          <div
-            style={{
-              padding: "0 1em",
-              display: "flex",
-              alignItems: "baseline",
-              flexWrap: "wrap",
-              gap: "1em",
-            }}
-          >
-            <InputNumber
-              min={2}
-              max={10}
-              value={maxDepth}
-              onChange={setMaxDepth}
-              style={{ width: 60 }}
-              controls
-              disabled={forceMaxDepth != null}
-            />
-            <Typography.Text>
-              Max Depth
-              <TitleHelpTooltip
-                title="Controls how deep the packages tree is rendered from the current root node. Min value - 2. Max value - 10."
-                ariaLabel="About max depth"
-              />
-            </Typography.Text>
-            {modeChrome != null ? (
-              modeChrome
-            ) : (
-              <>
-                <Divider type="vertical" style={{ borderColor: "#999" }} />
-                <Checkbox checked={highlightEnabled} onChange={(e) => setHighlightEnabled(e.target.checked)}>
-                  Highlight Threshold
-                  <TitleHelpTooltip
-                    title="Elements with coverage percentage below set value will be highlighted."
-                    ariaLabel="About highlight threshold"
-                  />
+          {showMaxDepth || modeChrome != null || showHighlightThreshold ? (
+            <div
+              style={{
+                padding: "0 1em",
+                display: "flex",
+                alignItems: "baseline",
+                flexWrap: "wrap",
+                gap: "1em",
+              }}
+            >
+              {showMaxDepth ? (
+                <>
                   <InputNumber
-                    min={0.1}
-                    max={100.0}
-                    step={0.1}
-                    value={highlightThreshold}
-                    onChange={setHighlightThreshold}
-                    disabled={!highlightEnabled}
-                    style={{ width: 60, marginLeft: "0.5em" }}
-                    formatter={(value) => `${value}%`}
-                    parser={(value) => parseFloat(value.replace("%", ""))}
+                    min={2}
+                    max={10}
+                    value={maxDepth}
+                    onChange={setMaxDepth}
+                    style={{ width: 60 }}
+                    controls
+                    disabled={forceMaxDepth != null}
                   />
-                </Checkbox>
-                <Divider type="vertical" style={{ borderColor: "#999" }} />
-                <Select
-                  value={colorblindMode}
-                  onChange={setColorblindMode}
-                  style={{ width: 160 }}
-                  disabled={highlightEnabled}
-                >
-                  <Option value="DEFAULT">None (default)</Option>
-                  <Option value="COLORBLIND_DEUTAN">Green-Red</Option>
-                  <Option value="COLORBLIND_TRITAN">Blue-Yellow</Option>
-                </Select>
-                <Typography.Text>
-                  Colorblind Palette
-                  <TitleHelpTooltip
-                    title="Select a colorblind-friendly palette for better accessibility."
-                    ariaLabel="About colorblind palette"
-                  />
-                </Typography.Text>
-              </>
-            )}
-          </div>
+                  <Typography.Text>
+                    Max Depth
+                    <TitleHelpTooltip
+                      title="Controls how deep the packages tree is rendered from the current root node. Min value - 2. Max value - 10."
+                      ariaLabel="About max depth"
+                    />
+                  </Typography.Text>
+                </>
+              ) : null}
+              {modeChrome != null ? (
+                modeChrome
+              ) : showHighlightThreshold ? (
+                <>
+                  {showMaxDepth ? <Divider type="vertical" style={{ borderColor: "#999" }} /> : null}
+                  <Checkbox checked={highlightEnabled} onChange={(e) => setHighlightEnabled(e.target.checked)}>
+                    Highlight Threshold
+                    <TitleHelpTooltip
+                      title="Elements with coverage percentage below set value will be highlighted."
+                      ariaLabel="About highlight threshold"
+                    />
+                    <InputNumber
+                      min={0.1}
+                      max={100.0}
+                      step={0.1}
+                      value={highlightThreshold}
+                      onChange={setHighlightThreshold}
+                      disabled={!highlightEnabled}
+                      style={{ width: 60, marginLeft: "0.5em" }}
+                      formatter={(value) => `${value}%`}
+                      parser={(value) => parseFloat(value.replace("%", ""))}
+                    />
+                  </Checkbox>
+                </>
+              ) : null}
+            </div>
+          ) : null}
         </Spin>
       )}
     </div>

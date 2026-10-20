@@ -1,0 +1,19 @@
+.build-tab-skeleton {
+  min-height: 72vh;
+}
+
+.build-tab-skeleton--code {
+  min-height: calc(35vh + 560px);
+}
+
+.build-tab-skeleton__map {
+  height: 35vh;
+  min-height: 200px;
+  margin-bottom: 24px;
+}
+
+.build-tab-skeleton__map .ant-skeleton-node {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}

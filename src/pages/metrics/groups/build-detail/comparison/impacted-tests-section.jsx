@@ -13,11 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useEffect, useMemo, useState } from "react"
-import { Button, Space, Tag, message } from "antd"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { Button, Skeleton, Space, Tag, message } from "antd"
+import { useParams } from "react-router-dom"
 import { MetricsDataTable } from "../../../../../components/metrics/metrics-data-table"
+import { BuildTabSkeleton } from "../../../../../components/metrics/build-tab-skeleton"
 import { TableColumnFilterHeader } from "../../../../../components/metrics/table-column-filter-header"
 import { TableColumnSortHeader } from "../../../../../components/metrics/table-column-sort-header"
+import { TestProjectsTable } from "../../../../../components/metrics/test-projects-sessions-table"
 import * as API from "../../../../../modules/metrics/api-metrics"
 import { buildComparisonRequestBody, getComparisonScopeKey } from "../comparison-build-params"
 import "./changes-table.css"
@@ -36,6 +39,15 @@ const IMPACTED_METHODS_SORT_OPTIONS = [
     sortOrder: "ASC",
   },
 ]
+
+function metricCount(metrics, ...keys) {
+  for (const key of keys) {
+    if (metrics?.[key] != null && metrics[key] !== "") {
+      return Number(metrics[key]) || 0
+    }
+  }
+  return 0
+}
 
 /**
  * @param {{
@@ -57,11 +69,12 @@ export function ImpactedTestsSection({
   onViewMethodsForTest,
   onTotalChange,
 }) {
+  const { groupId, appId } = useParams()
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [sortBy, setSortBy] = useState()
   const [sortOrder, setSortOrder] = useState()
   const [testPath, setTestPath] = useState()
@@ -78,6 +91,9 @@ export function ImpactedTestsSection({
     testTaskIds: [],
     testProjectIds: [],
   })
+  const [stats, setStats] = useState(null)
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [testOutcome, setTestOutcome] = useState(null)
 
   const comparisonScopeKey = getComparisonScopeKey(build, baselineBuild)
 
@@ -238,6 +254,53 @@ export function ImpactedTestsSection({
   )
 
   useEffect(() => {
+    if (!groupId || !appId || !build?.buildVersion || !baselineBuild?.buildVersion) {
+      setStats(null)
+      setStatsLoading(false)
+      return undefined
+    }
+
+    let cancelled = false
+    setStatsLoading(true)
+
+    API.getBuildDiffReport({
+      groupId,
+      appId,
+      buildVersion: build.buildVersion,
+      baselineBuildVersion: baselineBuild.buildVersion,
+    })
+      .then((report) => {
+        if (cancelled) {
+          return
+        }
+        const metrics = report?.metrics ?? {}
+        const impacted = metricCount(metrics, "impacted_tests", "impactedTests")
+        const passed = metricCount(metrics, "passed_impacted_tests", "passedImpactedTests")
+        const failed = metricCount(metrics, "failed_impacted_tests", "failedImpactedTests")
+        setStats({
+          impacted,
+          passed,
+          failed,
+          missed: Math.max(0, impacted - passed - failed),
+        })
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          message.error(`Failed to fetch impacted test totals. ${error?.message}`)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setStatsLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [appId, baselineBuild?.buildVersion, build?.buildVersion, groupId])
+
+  useEffect(() => {
     setPage(1)
   }, [
     testPath,
@@ -246,6 +309,7 @@ export function ImpactedTestsSection({
     testTag,
     testTaskId,
     testProjectId,
+    testOutcome,
     methodSignature,
     coverageFilters,
     sortBy,
@@ -299,6 +363,7 @@ export function ImpactedTestsSection({
           testTag: testTag || undefined,
           testTaskId: testTaskId || undefined,
           testProjectId: testProjectId === undefined ? undefined : testProjectId,
+          testOutcome: testOutcome || undefined,
           coverageBranches: coverageFilters.branches,
           coverageAppEnvIds: coverageFilters.envIds,
           sortBy,
@@ -337,6 +402,7 @@ export function ImpactedTestsSection({
     testTag,
     testTaskId,
     testProjectId,
+    testOutcome,
     coverageFilters,
     sortBy,
     sortOrder,
@@ -345,8 +411,75 @@ export function ImpactedTestsSection({
     onTotalChange,
   ])
 
+  const renderImpactedTestsTable = useCallback(
+    () =>
+      loading && rows.length === 0 ? (
+        <BuildTabSkeleton />
+      ) : (
+        <MetricsDataTable
+          rowKey="testDefinitionId"
+          loading={loading}
+          columns={testColumns}
+          dataSource={rows}
+          pagination={{ page, pageSize, total }}
+          onTableChange={(pagination) => {
+            setPage(pagination.current)
+            setPageSize(pagination.pageSize)
+          }}
+          onRow={(record) => ({
+            onClick: () => onViewMethodsForTest(record.testDefinitionId),
+            style: { cursor: "pointer" },
+          })}
+        />
+      ),
+    [
+      loading,
+      onViewMethodsForTest,
+      page,
+      pageSize,
+      rows,
+      testColumns,
+      total,
+    ]
+  )
+
   return (
     <>
+      <div className="build-info build-info--plain">
+        <section className="build-info-card">
+          <h3 className="build-info-card__kicker">Impacted tests</h3>
+          {statsLoading ? (
+            <Skeleton active title={{ width: "40%" }} paragraph={{ rows: 1 }} />
+          ) : (
+            <div className="build-metrics">
+              <ImpactStat
+                label="Total"
+                value={stats?.impacted}
+                active={testOutcome == null}
+                onClick={() => setTestOutcome(null)}
+              />
+              <ImpactStat
+                label="Passed"
+                value={stats?.passed}
+                active={testOutcome === "PASSED"}
+                onClick={() => setTestOutcome((current) => (current === "PASSED" ? null : "PASSED"))}
+              />
+              <ImpactStat
+                label="Failed"
+                value={stats?.failed}
+                active={testOutcome === "FAILED"}
+                onClick={() => setTestOutcome((current) => (current === "FAILED" ? null : "FAILED"))}
+              />
+              <ImpactStat
+                label="Missed"
+                value={stats?.missed}
+                active={testOutcome === "MISSED"}
+                onClick={() => setTestOutcome((current) => (current === "MISSED" ? null : "MISSED"))}
+              />
+            </div>
+          )}
+        </section>
+      </div>
       {methodSignature && (
         <Space
           wrap
@@ -366,21 +499,26 @@ export function ImpactedTestsSection({
           </Tag>
         </Space>
       )}
-      <MetricsDataTable
-        rowKey="testDefinitionId"
-        loading={loading}
-        columns={testColumns}
-        dataSource={rows}
-        pagination={{ page, pageSize, total }}
-        onTableChange={(pagination) => {
-          setPage(pagination.current)
-          setPageSize(pagination.pageSize)
-        }}
-        onRow={(record) => ({
-          onClick: () => onViewMethodsForTest(record.testDefinitionId),
-          style: { cursor: "pointer" },
-        })}
+      <TestProjectsTable
+        countKey="impactedTestsCount"
+        countTitle="Number of Impacted Tests"
+        renderExpanded={renderImpactedTestsTable}
       />
     </>
+  )
+}
+
+function ImpactStat({ label, value, active, onClick }) {
+  const count = value == null || Number.isNaN(Number(value)) ? "—" : Number(value).toLocaleString()
+  return (
+    <button
+      type="button"
+      className={active ? "build-metric build-metric-button build-metric-button--active" : "build-metric build-metric-button"}
+      aria-pressed={active}
+      onClick={onClick}
+    >
+      <span className="build-metric__value">{count}</span>
+      <span className="build-metric__label">{label}</span>
+    </button>
   )
 }

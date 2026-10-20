@@ -13,28 +13,50 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Tabs, message } from "antd"
-import { useLocation, useOutletContext } from "react-router-dom"
-import { ComparisonOverview } from "../../../../components/metrics/comparison-overview"
-import * as API from "../../../../modules/metrics/api-metrics"
+import { useCallback, useEffect, useMemo, useRef } from "react"
+import { Navigate, useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom"
 import {
   buildComparisonScopeUrl,
   copyScopeLinkToClipboard,
 } from "../../../../modules/metrics/copy-scope-link"
-import { getComparisonScopeKey } from "./comparison-build-params"
+import { buildComparisonSearchParams } from "../../../../modules/metrics/query-params"
 import { ChangesSection } from "./comparison/changes-section"
 import { ImpactedTestsSection } from "./comparison/impacted-tests-section"
 import { useComparisonSearchParams } from "./use-comparison-search-params"
+import { useSectionFocus } from "./use-section-focus"
 
-const SECTION_ITEMS = [
-  { key: "changes", label: "Changes" },
-  { key: "impacted-tests", label: "Impacted Tests" },
-]
+export function BuildComparisonRedirect() {
+  const { groupId, appId, buildId } = useParams()
+  const location = useLocation()
+  const section = new URLSearchParams(location.search).get("section")
+  const leaf = section === "impacted-tests" ? "impacted-tests" : "changes"
+  return (
+    <Navigate
+      replace
+      to={{
+        pathname: `/metrics/${groupId}/apps/${appId}/builds/${encodeURIComponent(buildId)}/${leaf}`,
+        search: location.search,
+      }}
+    />
+  )
+}
 
-export const BuildComparisonPage = () => {
+export function BuildImpactPage() {
+  const { baselineBuild } = useOutletContext() ?? {}
+  if (!baselineBuild?.buildVersion) {
+    return (
+      <div className="build-impact-empty">
+        <p>Select a baseline build to see code changes and impacted tests.</p>
+      </div>
+    )
+  }
+  return <BuildComparisonDetails />
+}
+
+export const BuildComparisonDetails = () => {
   const { build, baselineBuild: outletBaselineBuild } = useOutletContext() ?? {}
   const location = useLocation()
+  const navigate = useNavigate()
   const {
     baselineBuildId,
     section,
@@ -57,16 +79,17 @@ export const BuildComparisonPage = () => {
   } = useComparisonSearchParams()
 
   const baselineBuild = outletBaselineBuild
-  const [changeProbesCoverage, setChangeProbesCoverage] = useState()
-  const [changeMethodsCoverage, setChangeMethodsCoverage] = useState()
-  const [changesSummary, setChangesSummary] = useState()
-  const [impactedTestsTotal, setImpactedTestsTotal] = useState()
-  const [impactedMethodsTotal, setImpactedMethodsTotal] = useState()
-  const [loading, setLoading] = useState({ overview: false })
-  const sectionTabsRef = useRef()
+  const sectionTabsRef = useRef(null)
+  const pathSection = location.pathname.endsWith("/impacted-tests") ? "impacted-tests" : "changes"
 
-  const buildId = build?.buildId
-  const comparisonScopeKey = getComparisonScopeKey(build, baselineBuild)
+  useEffect(() => {
+    if (section !== pathSection) {
+      updateQueryParams({ section: pathSection })
+    }
+  }, [pathSection, section, updateQueryParams])
+
+  useSectionFocus("changes", sectionTabsRef, pathSection === "changes")
+  useSectionFocus("impacted-tests", sectionTabsRef, pathSection === "impacted-tests")
 
   const queryState = useMemo(
     () => ({
@@ -127,63 +150,27 @@ export const BuildComparisonPage = () => {
     [copyMethodLink]
   )
 
-  useEffect(() => {
-    if (!baselineBuild?.buildVersion || !build?.buildVersion || !buildId) {
-      setChangeProbesCoverage(undefined)
-      setChangeMethodsCoverage(undefined)
-      setChangesSummary(undefined)
-      setImpactedTestsTotal(undefined)
-      setImpactedMethodsTotal(undefined)
-      return undefined
-    }
-
-    let cancelled = false
-
-    const loadOverview = async () => {
-      setLoading((state) => ({ ...state, overview: true }))
-      try {
-        const changeCoverageFilters = { ...coverageFilters, baselineBuildId }
-        const [probes, methods, summary] = await Promise.all([
-          API.getBuildCoverageByProbes(buildId, changeCoverageFilters),
-          API.getBuildCoverageByMethods(buildId, changeCoverageFilters),
-          API.getBuildChangesSummary(buildId, baselineBuildId),
-        ])
-        if (!cancelled) {
-          setChangeProbesCoverage(probes)
-          setChangeMethodsCoverage(methods)
-          setChangesSummary(summary)
-          setImpactedTestsTotal(summary.impactedTests)
-          setImpactedMethodsTotal(summary.impactedMethods)
-        }
-      } catch (error) {
-        if (!cancelled) {
-          message.error(`Failed to fetch comparison overview. ${error?.message}`)
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading((state) => ({ ...state, overview: false }))
-        }
-      }
-    }
-
-    loadOverview()
-    return () => {
-      cancelled = true
-    }
-  }, [comparisonScopeKey, baselineBuildId, buildId, coverageFilters, baselineBuild?.buildVersion, build?.buildVersion])
-
-  const goToSection = useCallback(
-    (updates) => {
-      updateQueryParams({ section: "changes", ...updates })
-      sectionTabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  const openSection = useCallback(
+    (leaf, updates) => {
+      const params = buildComparisonSearchParams({
+        ...queryState,
+        ...updates,
+        section: leaf,
+      })
+      const parts = location.pathname.split("/")
+      const buildsIndex = parts.lastIndexOf("builds")
+      const pathname =
+        buildsIndex >= 0 && parts[buildsIndex + 1]
+          ? `${parts.slice(0, buildsIndex + 2).join("/")}/${leaf}`
+          : location.pathname
+      navigate({ pathname, search: `?${params.toString()}` })
     },
-    [updateQueryParams]
+    [location.pathname, navigate, queryState]
   )
 
   const goToImpactedTests = useCallback(
     (signature) => {
-      updateQueryParams({
-        section: "impacted-tests",
+      openSection("impacted-tests", {
         methodSignature: signature,
         testDefinitionId: undefined,
         changeTypes: undefined,
@@ -191,92 +178,58 @@ export const BuildComparisonPage = () => {
       })
       sectionTabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     },
-    [updateQueryParams]
+    [openSection]
   )
 
   return (
-    <>
-      {baselineBuildId && baselineBuild?.buildVersion ? (
-        <ComparisonOverview
-          impactedTests={impactedTestsTotal}
-          impactedMethods={impactedMethodsTotal}
-          changesSummary={changesSummary}
-          identityRatio={baselineBuild?.identityRatio}
-          probesCoverage={changeProbesCoverage}
-          methodsCoverage={changeMethodsCoverage}
-          includeOtherBuilds={includeOtherBuilds}
-          loading={loading.overview}
-          onImpactedTestsClick={() => goToImpactedTests()}
-          onImpactedMethodsClick={() =>
-            goToSection({
-              hasImpactedTests: true,
-              methodSignature: undefined,
-              testDefinitionId: undefined,
-              changeTypes: undefined,
-            })
-          }
-          onChangeTypeClick={(changeType) =>
-            goToSection({
-              changeTypes: [changeType],
-              hasImpactedTests: undefined,
-              methodSignature: undefined,
-              testDefinitionId: undefined,
-            })
-          }
-        />
-      ) : undefined}
-
-      <div ref={sectionTabsRef}>
-        <Tabs
-          activeKey={section}
-          items={SECTION_ITEMS}
-          onChange={(key) => updateQueryParams({ section: key })}
-          style={{ marginBottom: 16 }}
-        />
+    <div className="build-comparison-details">
+      <div
+        id={pathSection === "impacted-tests" ? "build-impacted-tests" : "build-impact-changes"}
+        ref={sectionTabsRef}
+        className="build-section-target"
+      >
+        {build?.buildVersion && baselineBuild?.buildVersion && pathSection === "impacted-tests" ? (
+          <ImpactedTestsSection
+            build={build}
+            baselineBuild={baselineBuild}
+            methodSignature={methodSignature}
+            coverageFilters={coverageFilters}
+            onMethodSignatureChange={(value) => updateQueryParams({ methodSignature: value })}
+            onViewMethodsForTest={(testDefinitionIdValue) =>
+              openSection("changes", {
+                testDefinitionId: testDefinitionIdValue,
+                methodSignature: undefined,
+              })
+            }
+            onTotalChange={() => {}}
+          />
+        ) : build?.buildVersion && baselineBuild?.buildVersion ? (
+          <ChangesSection
+            build={build}
+            baselineBuild={baselineBuild}
+            coverageFilters={coverageFilters}
+            baselineBuildId={baselineBuildId}
+            includeOtherBuilds={includeOtherBuilds}
+            changeTypes={changeTypes}
+            hasImpactedTests={hasImpactedTests}
+            methodSignature={methodSignature}
+            methodId={methodId}
+            testDefinitionId={testDefinitionId}
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            initialPage={urlPage}
+            initialPageSize={urlPageSize}
+            onFilterChange={updateQueryParams}
+            onMethodSignatureChange={(value) => updateQueryParams({ methodSignature: value })}
+            onTestDefinitionIdChange={(value) => updateQueryParams({ testDefinitionId: value })}
+            onSortChange={({ sortBy: nextSortBy, sortOrder: nextSortOrder }) =>
+              updateQueryParams({ sortBy: nextSortBy, sortOrder: nextSortOrder })
+            }
+            onViewImpactedTests={goToImpactedTests}
+            onCopyMethodLink={handleCopyMethodLink}
+          />
+        ) : null}
       </div>
-
-      {build?.buildVersion && baselineBuild?.buildVersion && section === "impacted-tests" ? (
-        <ImpactedTestsSection
-          build={build}
-          baselineBuild={baselineBuild}
-          methodSignature={methodSignature}
-          coverageFilters={coverageFilters}
-          onMethodSignatureChange={(value) => updateQueryParams({ methodSignature: value })}
-          onViewMethodsForTest={(testDefinitionIdValue) =>
-            updateQueryParams({
-              section: "changes",
-              testDefinitionId: testDefinitionIdValue,
-              methodSignature: undefined,
-            })
-          }
-          onTotalChange={setImpactedTestsTotal}
-        />
-      ) : build?.buildVersion && baselineBuild?.buildVersion ? (
-        <ChangesSection
-          build={build}
-          baselineBuild={baselineBuild}
-          coverageFilters={coverageFilters}
-          includeOtherBuilds={includeOtherBuilds}
-          changeTypes={changeTypes}
-          hasImpactedTests={hasImpactedTests}
-          methodSignature={methodSignature}
-          methodId={methodId}
-          testDefinitionId={testDefinitionId}
-          sortBy={sortBy}
-          sortOrder={sortOrder}
-          initialPage={urlPage}
-          initialPageSize={urlPageSize}
-          onFilterChange={updateQueryParams}
-          onMethodSignatureChange={(value) => updateQueryParams({ methodSignature: value })}
-          onTestDefinitionIdChange={(value) => updateQueryParams({ testDefinitionId: value })}
-          onSortChange={({ sortBy: nextSortBy, sortOrder: nextSortOrder }) =>
-            updateQueryParams({ sortBy: nextSortBy, sortOrder: nextSortOrder })
-          }
-          onViewImpactedTests={goToImpactedTests}
-          onCopyMethodLink={handleCopyMethodLink}
-          onImpactedMethodsTotalChange={setImpactedMethodsTotal}
-        />
-      ) : undefined}
-    </>
+    </div>
   )
 }

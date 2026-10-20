@@ -15,10 +15,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Typography, message } from "antd"
-import { useLocation, useOutletContext, useParams } from "react-router-dom"
+import { useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom"
 import { MetricsDataTable } from "../../../../components/metrics/metrics-data-table"
 import { SessionCoverageFiltersBar } from "../../../../components/metrics/session-coverage-filters-bar"
-import { SessionResultsSummary } from "../../../../components/metrics/session-results-summary"
 import { SessionSelectedBuildPanel } from "../../../../components/metrics/session-selected-build-panel"
 import { TestSessionBuildsTable } from "../../../../components/metrics/test-session-builds-table"
 import {
@@ -28,11 +27,12 @@ import {
 import * as API from "../../../../modules/metrics/api-metrics"
 import { TestSessionCoverageSection } from "./coverage"
 import { buildTestFileColumns, buildTestLaunchColumns } from "./results-columns"
+import { resolveTestSessionTab, testSessionTabPath } from "./session-tabs"
 import { useTestSessionCoverageSearchParams } from "./use-test-session-coverage-search-params"
 import { useTestSessionSearchParams } from "./use-test-session-search-params"
 import "./results.css"
 
-const { Title, Text } = Typography
+const { Text } = Typography
 
 const HIGHLIGHT_DURATION_MS = 3000
 const SCROLL_RETRY_MAX_FRAMES = 120
@@ -43,6 +43,26 @@ function scrollToSessionCoverageCharts() {
     behavior: "smooth",
     block: "start",
   })
+}
+
+function CoveragePreparing({ sessionReportPending }) {
+  return (
+    <div className="test-session-coverage-preparing" role="status" aria-live="polite">
+      <div className="test-session-coverage-preparing__timer" aria-hidden="true">
+        <span className="test-session-coverage-preparing__dot" />
+        <span className="test-session-coverage-preparing__dot" />
+        <span className="test-session-coverage-preparing__dot" />
+      </div>
+      <Text strong className="test-session-coverage-preparing__title">
+        Detailed test report is being prepared
+      </Text>
+      <Text type="secondary" className="test-session-coverage-preparing__hint">
+        {sessionReportPending
+          ? "Come back in a minute and reload the page to see the results."
+          : "This can take a few minutes. Please come back later to see affected builds and coverage for this session."}
+      </Text>
+    </div>
+  )
 }
 
 function launchRowId(testDefinitionId) {
@@ -68,7 +88,7 @@ function buildSessionCoverageFilterHref(pathname, search, testDefinitionId) {
   params.delete("methodsSortBy")
   params.delete("methodsSortOrder")
   const query = params.toString()
-  return `${pathname}${query ? `?${query}` : ""}`
+  return `${testSessionTabPath(pathname, "coverage")}${query ? `?${query}` : ""}`
 }
 
 function TestFileLaunchesPanel({
@@ -112,7 +132,9 @@ function TestFileLaunchesPanel({
 export const TestSessionResultsPage = () => {
   const { groupId, testSessionId } = useParams()
   const { pathname, search } = useLocation()
-  const { session, sessionLoading, sessionSyncing, sessionReportPending, sessionRefreshKey } =
+  const navigate = useNavigate()
+  const activeTab = resolveTestSessionTab(pathname)
+  const { sessionSyncing, sessionReportPending, sessionRefreshKey } =
     useOutletContext() ?? {}
   const hideCoverageReport = sessionSyncing || sessionReportPending
   const { testDefinitionId, updateCoverageParams } = useTestSessionCoverageSearchParams()
@@ -186,6 +208,10 @@ export const TestSessionResultsPage = () => {
   useEffect(() => {
     let cancelled = false
 
+    if (activeTab !== "files") {
+      return undefined
+    }
+
     const loadTestFiles = async () => {
       setLoading((state) => ({ ...state, testFiles: true }))
       try {
@@ -227,10 +253,15 @@ export const TestSessionResultsPage = () => {
     sortOrder,
     page,
     pageSize,
+    activeTab,
   ])
 
   useEffect(() => {
     let cancelled = false
+
+    if (activeTab !== "files") {
+      return undefined
+    }
 
     API.getTestFileLaunchFilterOptions({ groupId, testSessionId })
       .then((data) => {
@@ -250,10 +281,10 @@ export const TestSessionResultsPage = () => {
     return () => {
       cancelled = true
     }
-  }, [groupId, testSessionId])
+  }, [activeTab, groupId, testSessionId])
 
   useEffect(() => {
-    if (!selectedPath) {
+    if (activeTab !== "files" || !selectedPath) {
       setLaunches([])
       setLaunchesTotal(0)
       setLaunchFilterOptions({ testNames: [], testTags: [], testResults: [] })
@@ -306,10 +337,11 @@ export const TestSessionResultsPage = () => {
     launchesSortOrder,
     launchesPage,
     launchesPageSize,
+    activeTab,
   ])
 
   useEffect(() => {
-    if (!selectedPath) {
+    if (activeTab !== "files" || !selectedPath) {
       return undefined
     }
     let cancelled = false
@@ -337,10 +369,10 @@ export const TestSessionResultsPage = () => {
     return () => {
       cancelled = true
     }
-  }, [groupId, testSessionId, selectedPath])
+  }, [activeTab, groupId, testSessionId, selectedPath])
 
   useEffect(() => {
-    if (hideCoverageReport) {
+    if (activeTab !== "coverage" || hideCoverageReport) {
       return undefined
     }
 
@@ -379,10 +411,11 @@ export const TestSessionResultsPage = () => {
     buildsPageSize,
     sessionRefreshKey,
     hideCoverageReport,
+    activeTab,
   ])
 
   useEffect(() => {
-    if (!selectedPath || loading.testFiles || testFiles.some((file) => file.testPath === selectedPath)) {
+    if (activeTab !== "files" || !selectedPath || loading.testFiles || testFiles.some((file) => file.testPath === selectedPath)) {
       return undefined
     }
 
@@ -440,6 +473,7 @@ export const TestSessionResultsPage = () => {
     testPaths,
     testSessionId,
     updateQueryParams,
+    activeTab,
   ])
 
   useEffect(() => {
@@ -452,7 +486,7 @@ export const TestSessionResultsPage = () => {
   }, [launchId])
 
   useEffect(() => {
-    if (!selectedPath || !launchId || loading.launches) {
+    if (activeTab !== "files" || !selectedPath || !launchId || loading.launches) {
       return undefined
     }
 
@@ -524,6 +558,7 @@ export const TestSessionResultsPage = () => {
     testSessionId,
     testTags,
     updateQueryParams,
+    activeTab,
   ])
 
   useEffect(() => {
@@ -614,6 +649,25 @@ export const TestSessionResultsPage = () => {
     })
   }
 
+  const openCoverage = useCallback(
+    (patch) => {
+      const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search)
+      Object.entries(patch).forEach(([key, value]) => {
+        if (value == null || value === "") {
+          params.delete(key)
+        } else {
+          params.set(key, value)
+        }
+      })
+      const query = params.toString()
+      navigate({
+        pathname: testSessionTabPath(pathname, "coverage"),
+        search: query ? `?${query}` : "",
+      })
+    },
+    [navigate, pathname, search]
+  )
+
   const handleBuildClick = useCallback(
     (build) => {
       updateQueryParams({ buildId: build.buildId })
@@ -658,10 +712,18 @@ export const TestSessionResultsPage = () => {
       if (!record.testDefinitionId) {
         return
       }
-      updateCoverageParams({ testDefinitionId: record.testDefinitionId })
-      requestAnimationFrame(scrollToSessionCoverageCharts)
+      openCoverage({
+        testDefinitionId: record.testDefinitionId,
+        packageName: null,
+        className: null,
+        methodId: null,
+        sortBy: null,
+        sortOrder: null,
+        methodsSortBy: null,
+        methodsSortOrder: null,
+      })
     },
-    [updateCoverageParams]
+    [openCoverage]
   )
 
   const handleCopyFileLink = useCallback(
@@ -826,97 +888,62 @@ export const TestSessionResultsPage = () => {
 
   return (
     <>
-      <SessionResultsSummary
-        testSessionId={session?.testSessionId ?? testSessionId}
-        testTaskId={session?.testTaskId}
-        testProjectId={session?.testProjectId}
-        sessionStartedAt={session?.sessionStartedAt}
-        createdBy={session?.createdBy}
-        result={session?.result}
-        total={session?.testDefinitions}
-        successful={session?.success}
-        failures={session?.failed}
-        smartSkips={session?.smartSkipped}
-        skipped={session?.skipped}
-        durationFormatted={session?.testDurationFormatted}
-        timeSavedFormatted={session?.timeSavedFormatted}
-        timeSaved={session?.timeSaved}
-        loading={sessionLoading}
-      />
+      {activeTab === "files" ? (
+        <section className="test-session-section">
+          <MetricsDataTable
+            className="test-files-table"
+            rowKey="testPath"
+            columns={testFileColumns}
+            dataSource={testFiles}
+            loading={loading.testFiles}
+            pagination={tablePagination}
+            onTableChange={handleTableChange}
+            expandable={expandable}
+            onRow={(record) => ({
+              style: record.testDefinitions > 0 ? { cursor: "pointer" } : undefined,
+            })}
+          />
+        </section>
+      ) : null}
 
-      <section className="test-session-section">
-        <Title level={5} className="test-session-section__title">
-          Test files
-        </Title>
-        <MetricsDataTable
-          className="test-files-table"
-          rowKey="testPath"
-          columns={testFileColumns}
-          dataSource={testFiles}
-          loading={loading.testFiles}
-          pagination={tablePagination}
-          onTableChange={handleTableChange}
-          expandable={expandable}
-          onRow={(record) => ({
-            style: record.testDefinitions > 0 ? { cursor: "pointer" } : undefined,
-          })}
-        />
-      </section>
-
-      <section className="test-session-section">
-        <Title level={5} className="test-session-section__title">
-          Affected builds
-        </Title>
-        {hideCoverageReport ? (
-          <div className="test-session-coverage-preparing" role="status" aria-live="polite">
-            <div className="test-session-coverage-preparing__timer" aria-hidden="true">
-              <span className="test-session-coverage-preparing__dot" />
-              <span className="test-session-coverage-preparing__dot" />
-              <span className="test-session-coverage-preparing__dot" />
-            </div>
-            <Text strong className="test-session-coverage-preparing__title">
-              Detailed test report is being prepared
-            </Text>
-            <Text type="secondary" className="test-session-coverage-preparing__hint">
-              {sessionReportPending
-                ? "Come back in a minute and reload the page to see the results."
-                : "This can take a few minutes. Please come back later to see affected builds and coverage for this session."}
-            </Text>
-          </div>
-        ) : (
-          <>
-            <TestSessionBuildsTable
-              groupId={groupId}
-              builds={builds}
-              loading={loading.builds}
-              pagination={buildsPagination}
-              selectedBuildId={buildId}
-              onTableChange={handleBuildsTableChange}
-              onRowClick={handleBuildClick}
-            />
-
-            {buildId ? (
-              <div id={SESSION_COVERAGE_CHARTS_ID} className="test-session-section__impact">
-                <SessionSelectedBuildPanel groupId={groupId} buildId={buildId} />
-                <SessionCoverageFiltersBar
-                  groupId={groupId}
-                  testSessionId={testSessionId}
-                  buildId={buildId}
-                  testDefinitionId={testDefinitionId}
-                  onTestDefinitionIdChange={(value) =>
-                    updateCoverageParams({ testDefinitionId: value })
-                  }
-                />
-                <TestSessionCoverageSection buildId={buildId} />
-              </div>
-            ) : (
-              <Text type="secondary" className="test-session-section__hint">
-                Select a build to view coverage.
-              </Text>
-            )}
-          </>
-        )}
-      </section>
+      {activeTab === "coverage" ? (
+        <section className="test-session-section">
+          {hideCoverageReport ? (
+            <CoveragePreparing sessionReportPending={sessionReportPending} />
+          ) : (
+            <>
+              <TestSessionBuildsTable
+                groupId={groupId}
+                builds={builds}
+                loading={loading.builds}
+                pagination={buildsPagination}
+                selectedBuildId={buildId}
+                onTableChange={handleBuildsTableChange}
+                onRowClick={handleBuildClick}
+              />
+              {buildId ? (
+                <div id={SESSION_COVERAGE_CHARTS_ID} className="test-session-section__impact">
+                  <SessionSelectedBuildPanel groupId={groupId} buildId={buildId} />
+                  <SessionCoverageFiltersBar
+                    groupId={groupId}
+                    testSessionId={testSessionId}
+                    buildId={buildId}
+                    testDefinitionId={testDefinitionId}
+                    onTestDefinitionIdChange={(value) =>
+                      updateCoverageParams({ testDefinitionId: value })
+                    }
+                  />
+                  <TestSessionCoverageSection buildId={buildId} />
+                </div>
+              ) : (
+                <Text type="secondary" className="test-session-section__hint">
+                  Select a build to view coverage.
+                </Text>
+              )}
+            </>
+          )}
+        </section>
+      ) : null}
     </>
   )
 }

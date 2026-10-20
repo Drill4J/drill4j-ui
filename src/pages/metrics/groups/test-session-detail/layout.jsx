@@ -13,13 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useEffect, useState } from "react"
-import { message } from "antd"
-import { Outlet, useParams } from "react-router-dom"
+import { useCallback, useEffect, useState } from "react"
+import { message, Tabs } from "antd"
+import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom"
+import { SessionResultsSummary } from "../../../../components/metrics/session-results-summary"
 import * as API from "../../../../modules/metrics/api-metrics"
+import { TEST_SESSION_TABS, resolveTestSessionTab } from "./session-tabs"
+import "./results.css"
 
 export const TestSessionLayout = () => {
   const { groupId, testSessionId } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const activeKey = resolveTestSessionTab(location.pathname)
+  const sessionBasePath = `/metrics/${groupId}/test-sessions/${encodeURIComponent(testSessionId)}`
 
   const [session, setSession] = useState()
   const [loading, setLoading] = useState(true)
@@ -85,15 +92,52 @@ export const TestSessionLayout = () => {
     }
   }, [groupId, testSessionId, sessionRefreshKey])
 
+  const navigateToTab = useCallback(
+    (key) => {
+      const tab = TEST_SESSION_TABS.find((item) => item.key === key)
+      if (!tab) {
+        return
+      }
+      const pathname = tab.path ? `${sessionBasePath}/${tab.path}` : sessionBasePath
+      navigate({ pathname, search: location.search })
+    },
+    [location.search, navigate, sessionBasePath]
+  )
+
   return (
-    <Outlet
-      context={{
-        session,
-        sessionLoading: loading,
-        sessionSyncing,
-        sessionReportPending,
-        sessionRefreshKey,
-      }}
-    />
+    <div className="test-session-layout">
+      <SessionResultsSummary
+        testSessionId={session?.testSessionId ?? testSessionId}
+        testTaskId={session?.testTaskId}
+        testProjectId={session?.testProjectId}
+        sessionStartedAt={session?.sessionStartedAt}
+        createdBy={session?.createdBy}
+        result={session?.result}
+        total={session?.testDefinitions}
+        successful={session?.success}
+        failures={session?.failed}
+        smartSkips={session?.smartSkipped}
+        skipped={session?.skipped}
+        durationFormatted={session?.testDurationFormatted}
+        timeSavedFormatted={session?.timeSavedFormatted}
+        timeSaved={session?.timeSaved}
+        loading={loading}
+      />
+      <Tabs
+        className="test-session-layout__tabs"
+        activeKey={activeKey}
+        items={TEST_SESSION_TABS.map(({ key, label }) => ({ key, label }))}
+        onChange={navigateToTab}
+      />
+      <Outlet
+        context={{
+          session,
+          sessionLoading: loading,
+          sessionSyncing,
+          sessionReportPending,
+          sessionRefreshKey,
+        }}
+      />
+    </div>
   )
 }

@@ -22,7 +22,7 @@ import { CoverageTreemapCanvas } from "./coverage-treemap-canvas"
  * @param {object} [options]
  * @param {boolean} [options.showColorbar=true]
  * @param {import("react").ReactNode | (() => import("react").ReactNode)} [options.modeChrome]
- *   Replaces the default coverage highlight / colorblind controls.
+ *   Replaces the default coverage highlight controls.
  */
 export function withTreemapPaint(paintStrategy, options = {}) {
   const { showColorbar = true, modeChrome } = options

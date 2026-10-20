@@ -14,32 +14,67 @@
  * limitations under the License.
  */
 import { useMemo } from "react"
-import { Button, Table, Tag, Typography } from "antd"
+import { Button, Table, Typography } from "antd"
 import { LineChartOutlined, PlusOutlined } from "@ant-design/icons"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { MilestoneMockBanner } from "./mock-banner"
+import { buildGateSummary } from "./milestone-overview"
 import {
   formatCreatedAt,
   getMilestone,
   getMilestonesForTrack,
+  getPreviousMilestone,
   getTrack,
   milestonePath,
+  MOCK_TEST_PROJECTS,
   newMilestonePath,
   trackTrendsPath,
 } from "./mock-data"
+import { DEFAULT_QUALITY_GATE, evaluateQualityGate } from "./quality-gate"
 import "./release-tracks.css"
 
 const { Text, Title } = Typography
+
+function GateStatus({ status }) {
+  if (!status) {
+    return <Text type="secondary">—</Text>
+  }
+  return (
+    <span className={`milestone-overview__gate-badge milestone-overview__gate-badge--${status}`}>
+      <i className="milestone-overview__gate-dot" aria-hidden="true" />
+      {status === "pass" ? "Passing" : "Failing"}
+    </span>
+  )
+}
+
+function milestoneQualityGates(milestone) {
+  const apps = milestone.appRows ?? milestone.apps ?? []
+  const testProjects = milestone.testProjects ?? MOCK_TEST_PROJECTS
+  const previous = getPreviousMilestone(milestone)
+  const hasImpact = Boolean(previous && milestone.impact)
+  const summary = buildGateSummary(apps, testProjects, milestone.coverage, milestone.impact)
+  const result = evaluateQualityGate(apps, DEFAULT_QUALITY_GATE, summary, hasImpact)
+  return {
+    coverage: result.coverage,
+    impact: hasImpact ? result.impact : null,
+  }
+}
 
 export function TrackPage() {
   const { groupId, trackId } = useParams()
   const navigate = useNavigate()
   const track = getTrack(trackId)
-  const milestones = useMemo(() => getMilestonesForTrack(trackId), [trackId])
+  const milestones = useMemo(
+    () =>
+      getMilestonesForTrack(trackId).map((milestone) => ({
+        ...milestone,
+        qualityGates: milestoneQualityGates(milestone),
+      })),
+    [trackId]
+  )
 
   const columns = [
     {
-      title: "Version",
+      title: "Milestone",
       dataIndex: "version",
       key: "version",
       render: (version, row) => (
@@ -47,14 +82,14 @@ export function TrackPage() {
       ),
     },
     {
-      title: "Apps",
-      key: "apps",
-      render: (_, row) => (
-        <span>
-          {row.apps.map((app) => app.appId).join(", ")}
-          <Text type="secondary"> · {row.apps.length}</Text>
-        </span>
-      ),
+      title: "Overall Testing",
+      key: "overallGate",
+      render: (_, row) => <GateStatus status={row.qualityGates.coverage} />,
+    },
+    {
+      title: "Impact Testing",
+      key: "impactGate",
+      render: (_, row) => <GateStatus status={row.qualityGates.impact} />,
     },
     {
       title: "Compared with",
@@ -89,7 +124,6 @@ export function TrackPage() {
 
   return (
     <div className="release-tracks-page">
-      <MilestoneMockBanner />
       <div className="release-tracks-page__toolbar">
         <Title level={4} className="release-tracks-create__title">
           {track.name}
@@ -118,10 +152,6 @@ export function TrackPage() {
         dataSource={milestones}
         locale={{ emptyText: "No milestones on this track yet." }}
       />
-      <div>
-        <Tag>Subset of group apps is allowed</Tag>
-        <Tag>Tracks are equal — none is a default baseline</Tag>
-      </div>
     </div>
   )
 }

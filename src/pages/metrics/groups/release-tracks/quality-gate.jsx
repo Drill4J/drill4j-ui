@@ -15,12 +15,16 @@
  */
 import { AimOutlined } from "@ant-design/icons"
 import { InputNumber } from "antd"
+import { formatCountK } from "../../../../modules/metrics/format-count"
 
 export const DEFAULT_QUALITY_GATE = {
   totalCoverage: 70,
+  methodCoverage: 70,
   changeCoverage: 70,
-  maxNeverExecuted: 24,
-  maxFailed: 14,
+  changeMethodsCoverage: 70,
+  minExecutedPercent: 80,
+  minPassedPercent: 80,
+  minTestsPassedPercent: 80,
   serviceCoverage: 70,
   serviceChangeCoverage: 70,
 }
@@ -31,6 +35,23 @@ export function coverageRatio(coverage) {
     return 0
   }
   return (coverage.probesCovered ?? 0) / total
+}
+
+export function executedPercent(tests) {
+  const impacted = tests?.impacted ?? 0
+  if (impacted <= 0) {
+    return 100
+  }
+  const executed = Math.max(0, impacted - (tests.neverExecuted ?? 0))
+  return (executed / impacted) * 100
+}
+
+export function passedPercent(tests) {
+  const impacted = tests?.impacted ?? 0
+  if (impacted <= 0) {
+    return 100
+  }
+  return ((tests.passed ?? 0) / impacted) * 100
 }
 
 export function changeCoverageRatio(changeCoverage) {
@@ -50,6 +71,8 @@ export function changeCoverageRatio(changeCoverage) {
  * @param {{
  *   coverageRatio: number,
  *   changeRatio: number,
+ *   methodPercent?: number,
+ *   changeMethodsPercent?: number,
  *   tests: { neverExecuted: number, failed: number, impacted: number },
  * }} summary
  * @param {boolean} showChangeCoverage
@@ -66,24 +89,36 @@ export function evaluateQualityGate(apps, gate, summary, showChangeCoverage) {
 
   const checks = {
     totalCoveragePass: summary.coverageRatio * 100 >= gate.totalCoverage,
+    methodCoveragePass: (summary.methodPercent ?? 0) >= gate.methodCoverage,
     changeCoveragePass:
       !showChangeCoverage || summary.changeRatio * 100 >= gate.changeCoverage,
-    neverExecutedPass:
-      !showChangeCoverage || summary.tests.neverExecuted <= gate.maxNeverExecuted,
-    failedPass: !showChangeCoverage || summary.tests.failed <= gate.maxFailed,
+    changeMethodsPass:
+      !showChangeCoverage || (summary.changeMethodsPercent ?? 100) >= gate.changeMethodsCoverage,
+    executedPass:
+      !showChangeCoverage || executedPercent(summary.tests) >= gate.minExecutedPercent,
+    passedPass: !showChangeCoverage || passedPercent(summary.tests) >= gate.minPassedPercent,
+    testsPassedPass:
+      (summary.tests.testsExecuted ?? 0) <= 0 ||
+      ((summary.tests.testsPassed ?? 0) / summary.tests.testsExecuted) * 100 >=
+        (gate.minTestsPassedPercent ?? 80),
     serviceCoverageAllPass: serviceCoveragePass === apps.length,
     serviceChangeAllPass: !showChangeCoverage || serviceChangePass === apps.length,
   }
 
+  const coverageKeys = ["totalCoveragePass", "methodCoveragePass", "testsPassedPass"]
+  const impactKeys = ["changeCoveragePass", "changeMethodsPass", "passedPass"]
   const relevant = Object.entries(checks).filter(([key]) => {
+    if (key === "serviceCoverageAllPass" || key === "serviceChangeAllPass" || key === "executedPass") {
+      return false
+    }
     if (!showChangeCoverage) {
-      return key === "totalCoveragePass" || key === "serviceCoverageAllPass"
+      return coverageKeys.includes(key)
     }
     return true
   })
+  const gateStatus = (keys) => (keys.every((key) => checks[key]) ? "pass" : "fail")
   const passCount = relevant.filter(([, ok]) => ok).length
-  const overall =
-    passCount === relevant.length ? "pass" : passCount === 0 ? "fail" : "partial"
+  const overall = passCount === relevant.length ? "pass" : "fail"
 
   return {
     ...checks,
@@ -91,6 +126,8 @@ export function evaluateQualityGate(apps, gate, summary, showChangeCoverage) {
     serviceCoverageTotal: apps.length,
     serviceChangePass,
     serviceChangeTotal: apps.length,
+    coverage: gateStatus(coverageKeys),
+    impact: gateStatus(impactKeys),
     overall,
   }
 }
@@ -122,6 +159,21 @@ export function GateTargetInput({
 
 export function GoalIcon() {
   return <AimOutlined className="quality-gate__goal-icon" aria-hidden="true" />
+}
+
+export function CoverageFigure({ percent, covered, total }) {
+  const shown =
+    percent == null || Number.isNaN(Number(percent)) ? "—" : `${Math.round(Number(percent))}%`
+  return (
+    <>
+      {shown}
+      {covered != null && total != null ? (
+        <span className="milestone-overview__count-note">
+          {formatCountK(covered)}/{formatCountK(total)}
+        </span>
+      ) : null}
+    </>
+  )
 }
 
 export function GateTargetReadout({ mode = "min", value, suffix = "%" }) {

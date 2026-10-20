@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
+import "./tooltip.css"
 
 const CURSOR_OFFSET = 12
 const VIEWPORT_MARGIN = 8
@@ -43,40 +44,36 @@ export function TreemapTooltip({ tooltip }) {
     return null
   }
 
-  const { name, coveragePercent, probesCount, coveredProbes } = tooltip
+  const { name, coveragePercent, probesCount, coveredProbes, content } = tooltip
 
   return (
     <div
       ref={ref}
+      className="treemap-tooltip"
       style={{
-        position: "fixed",
         left: position.left,
         top: position.top,
         visibility: position.visible ? "visible" : "hidden",
-        zIndex: 1000,
-        pointerEvents: "none",
-        maxWidth: 360,
-        padding: "6px 8px",
-        borderRadius: 6,
-        background: "rgba(0, 0, 0, 0.85)",
-        color: "#fff",
-        fontSize: 14,
-        lineHeight: 1.5,
-        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
       }}
     >
-      <div>
-        <strong>Name:</strong> {name}
-      </div>
-      <div>
-        <strong>Coverage:</strong> {coveragePercent}%
-      </div>
-      <div>
-        <strong>Total probes:</strong> {probesCount}
-      </div>
-      <div>
-        <strong>Covered probes:</strong> {coveredProbes}
-      </div>
+      {content != null ? (
+        content
+      ) : (
+        <>
+          <div className="treemap-tooltip__row">
+            <b>Name:</b> {name}
+          </div>
+          <div className="treemap-tooltip__row">
+            <b>Coverage:</b> {coveragePercent}%
+          </div>
+          <div className="treemap-tooltip__row">
+            <b>Total probes:</b> {probesCount}
+          </div>
+          <div className="treemap-tooltip__row">
+            <b>Covered probes:</b> {coveredProbes}
+          </div>
+        </>
+      )}
     </div>
   )
 }

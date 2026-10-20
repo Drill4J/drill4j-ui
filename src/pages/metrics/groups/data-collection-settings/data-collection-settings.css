@@ -1,0 +1,18 @@
+.data-collection-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.data-collection-settings__section-title {
+  margin: 0 !important;
+}
+
+.data-collection-settings__hint {
+  margin: 4px 0 12px !important;
+  max-width: 640px;
+}
+
+.data-collection-settings__coverage {
+  max-width: 640px;
+}

@@ -41,7 +41,7 @@ const APP_STRUCTURE_HELP = (
         Optionally highlight tiles below a coverage <b>threshold</b>.
       </li>
       <li>
-        Switch to a colorblind palette if needed.
+        Change the colorblind palette under <b>Account → Preferences</b>.
       </li>
     </ul>
   </div>
@@ -67,13 +67,13 @@ const PACKAGE_TREE_HELP = (
   </div>
 )
 
-export function CoverageAppStructureTitle() {
+export function CoverageAppStructureTitle({ title = "Coverage treemap" }) {
   return (
     <Title level={5} style={{ margin: 0, marginBottom: 8 }}>
-      App structure
+      {title}
       <TitleHelpTooltip
         title={APP_STRUCTURE_HELP}
-        ariaLabel="How to use the app structure treemap"
+        ariaLabel="How to use the treemap"
       />
     </Title>
   )

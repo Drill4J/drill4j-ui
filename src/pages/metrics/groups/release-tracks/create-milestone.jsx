@@ -16,7 +16,6 @@
 import { useMemo, useState } from "react"
 import { Button, Form, Input, Select, Space, Switch, Table, Typography, message } from "antd"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { MilestoneMockBanner } from "./mock-banner"
 import {
   MOCK_GROUP_APPS,
   MOCK_TRACKS,
@@ -39,10 +38,7 @@ export function CreateMilestonePage() {
   )
   const [appState, setAppState] = useState(() =>
     Object.fromEntries(
-      MOCK_GROUP_APPS.map((app) => [
-        app.appId,
-        { buildId: app.builds[0].buildId, branchEnabled: Boolean(app.builds[0].branch), branch: app.builds[0].branch },
-      ])
+      MOCK_GROUP_APPS.map((app) => [app.appId, { buildId: app.builds[0].buildId }])
     )
   )
 
@@ -91,47 +87,9 @@ export function CreateMilestonePage() {
             value: build.buildId,
             label: `${build.label} · ${build.buildId}`,
           }))}
-          onChange={(buildId) => {
-            const build = app.builds.find((item) => item.buildId === buildId)
-            updateApp(app.appId, {
-              buildId,
-              branch: build?.branch ?? null,
-              branchEnabled: Boolean(build?.branch),
-            })
-          }}
+          onChange={(buildId) => updateApp(app.appId, { buildId })}
         />
       ),
-    },
-    {
-      title: "Coverage branch",
-      key: "branch",
-      render: (_, app) => {
-        const row = appState[app.appId]
-        const disabled = !included[app.appId]
-        return (
-          <Space>
-            <Switch
-              size="small"
-              disabled={disabled}
-              checked={row.branchEnabled}
-              onChange={(branchEnabled) => updateApp(app.appId, { branchEnabled })}
-            />
-            <Select
-              allowClear
-              placeholder="All branches"
-              style={{ minWidth: 160 }}
-              disabled={disabled || !row.branchEnabled}
-              value={row.branchEnabled ? row.branch : undefined}
-              options={[
-                { value: "main", label: "main" },
-                { value: "feature/pay", label: "feature/pay" },
-                { value: "release/0.12", label: "release/0.12" },
-              ]}
-              onChange={(branch) => updateApp(app.appId, { branch: branch ?? null })}
-            />
-          </Space>
-        )
-      },
     },
   ]
 
@@ -158,7 +116,6 @@ export function CreateMilestonePage() {
 
   return (
     <div className="release-tracks-create">
-      <MilestoneMockBanner />
       <div>
         <Title level={3} className="release-tracks-create__title">
           New milestone

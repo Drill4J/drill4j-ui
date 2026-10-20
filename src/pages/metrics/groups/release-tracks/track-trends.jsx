@@ -20,7 +20,6 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import { TrendChart } from "../../../../components/charts/trend-chart"
 import { TitleHelpTooltip } from "../../../../components/metrics/title-help-tooltip"
 import { COVERAGE_SEGMENT_COLORS } from "../../../../modules/metrics/coverage-segments"
-import { MilestoneMockBanner } from "./mock-banner"
 import {
   getChronologicalMilestones,
   getTrack,
@@ -246,7 +245,6 @@ export function TrackTrendsPage() {
 
   return (
     <div className="release-tracks-trends">
-      <MilestoneMockBanner />
       <header className="release-tracks-trends__header">
         <div>
           <Title level={3} className="release-tracks-create__title">

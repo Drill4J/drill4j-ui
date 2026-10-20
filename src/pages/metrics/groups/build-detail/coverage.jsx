@@ -14,17 +14,21 @@
  * limitations under the License.
  */
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { message } from "antd"
+import { message, Typography } from "antd"
 import { useLocation, useParams } from "react-router-dom"
+import { coverageUnitSlicesToChart } from "../../../../components/charts/coverage-pie-chart"
 import { CoverageTreemapCanvas } from "../../../../components/charts/treemap-canvas"
+import { CoverageProgressBar } from "../../../../components/metrics/coverage-progress-bars"
 import {
   CoverageAppStructureTitle,
   CoveragePackagesTitle,
 } from "../../../../components/metrics/coverage-section-titles"
 import { CoverageTables } from "../../../../components/metrics/coverage-tables"
-import { getCoverageTreemap } from "../../../../modules/metrics/api-metrics"
+import { getBuildCoverageByMethods, getBuildCoverageByProbes, getCoverageTreemap } from "../../../../modules/metrics/api-metrics"
 import { buildCoverageScopeUrl, copyScopeLinkToClipboard } from "../../../../modules/metrics/copy-scope-link"
+import { BuildTabSkeleton } from "../../../../components/metrics/build-tab-skeleton"
 import { useBuildDetailSearchParams } from "./use-build-detail-search-params"
+import { useSectionFocusRef } from "./use-section-focus"
 
 function buildClassKey(packageName, className) {
   if (!className) {
@@ -54,6 +58,11 @@ export const BuildCoverageSection = () => {
 
   const [treemapRoots, setTreemapRoots] = useState([])
   const [treemapLoading, setTreemapLoading] = useState(true)
+  const [probesCoverage, setProbesCoverage] = useState(null)
+  const [methodsCoverage, setMethodsCoverage] = useState(null)
+  const [coverageLoading, setCoverageLoading] = useState(true)
+  const treemapRef = useSectionFocusRef("treemap")
+  const packagesRef = useSectionFocusRef("packages")
   const [scrollToPackageKey, setScrollToPackageKey] = useState()
   const [scrollToClassKey, setScrollToClassKey] = useState()
   const [scrollToMethod, setScrollToMethod] = useState()
@@ -88,6 +97,36 @@ export const BuildCoverageSection = () => {
       cancelled = true
     }
   }, [buildId, treemapFilters])
+
+  useEffect(() => {
+    let cancelled = false
+    setCoverageLoading(true)
+
+    Promise.all([
+      getBuildCoverageByProbes(buildId, coverageFilters),
+      getBuildCoverageByMethods(buildId, coverageFilters),
+    ])
+      .then(([probes, methods]) => {
+        if (!cancelled) {
+          setProbesCoverage(probes)
+          setMethodsCoverage(methods)
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          message.error(`Failed to fetch build coverage. ${error?.message}`)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCoverageLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [buildId, coverageFilters])
 
   // Scroll/highlight from URL scope only once when treemap data first becomes available.
   useEffect(() => {
@@ -272,21 +311,56 @@ export const BuildCoverageSection = () => {
     [updateQueryParams]
   )
 
+  const showCodeSkeleton = treemapLoading && treemapRoots.length === 0
+
   return (
     <>
-      <CoverageAppStructureTitle />
-      <CoverageTreemapCanvas
-        roots={treemapRoots}
-        rootsLoading={treemapLoading}
-        onPackageNavigate={handlePackageNavigate}
-        onPackageSelect={handlePackageToggle}
-        onClassNavigate={handleClassNavigate}
-        onClassSelect={handleClassToggle}
-        onMethodNavigate={handleMethodNavigate}
+      <Typography.Title level={5} className="build-total-coverage__title">
+        Total coverage
+      </Typography.Title>
+      <div className="coverage-progress-bars">
+        <CoverageProgressBar
+          title="Code coverage"
+          coverageUnit="probes"
+          slices={coverageUnitSlicesToChart(probesCoverage)}
+          loading={coverageLoading}
+        />
+        <CoverageProgressBar
+          title="Methods coverage"
+          coverageUnit="methods"
+          slices={coverageUnitSlicesToChart(methodsCoverage)}
+          loading={coverageLoading}
+          sliceLabel="count"
+        />
+      </div>
+
+      <div ref={treemapRef} id="build-coverage-treemap" className="build-section-target">
+        {showCodeSkeleton ? (
+          <BuildTabSkeleton kind="code" />
+        ) : (
+          <>
+        <CoverageAppStructureTitle />
+        <CoverageTreemapCanvas
+          roots={treemapRoots}
+          rootsLoading={treemapLoading}
+          onPackageNavigate={handlePackageNavigate}
+          onPackageSelect={handlePackageToggle}
+          onClassNavigate={handleClassNavigate}
+          onClassSelect={handleClassToggle}
+          onMethodNavigate={handleMethodNavigate}
         onMethodSelect={handleMethodToggle}
       />
+          </>
+        )}
+      </div>
 
-      <div style={{ marginTop: 24 }}>
+      {showCodeSkeleton ? null : (
+      <div
+        ref={packagesRef}
+        id="build-coverage-packages"
+        className="build-section-target"
+        style={{ marginTop: 24 }}
+      >
         <CoveragePackagesTitle />
         <CoverageTables
           buildId={buildId}
@@ -315,6 +389,7 @@ export const BuildCoverageSection = () => {
           includeOtherBuilds={includeOtherBuilds}
         />
       </div>
+      )}
     </>
   )
 }

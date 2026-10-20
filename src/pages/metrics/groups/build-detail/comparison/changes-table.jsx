@@ -19,6 +19,7 @@ import { CoverageScopeName } from "../../../../../components/metrics/coverage-sc
 import "../../../../../components/metrics/coverage-package-tree.css"
 import { CoverageStackedBar } from "../../../../../components/metrics/coverage-stacked-bar"
 import { MetricsDataTable } from "../../../../../components/metrics/metrics-data-table"
+import { BuildTabSkeleton } from "../../../../../components/metrics/build-tab-skeleton"
 import { TableColumnFilterHeader } from "../../../../../components/metrics/table-column-filter-header"
 import { TableColumnSortHeader } from "../../../../../components/metrics/table-column-sort-header"
 import * as API from "../../../../../modules/metrics/api-metrics"
@@ -137,7 +138,7 @@ export function ComparisonChangesTable({
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(initialPage || 1)
   const [pageSize, setPageSize] = useState(initialPageSize || 20)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [testFilterLabel, setTestFilterLabel] = useState()
   const [highlightedKey, setHighlightedKey] = useState(null)
   const [highlightTick, setHighlightTick] = useState(0)
@@ -575,6 +576,9 @@ export function ComparisonChangesTable({
           )}
         </Space>
       )}
+      {loading && rows.length === 0 ? (
+        <BuildTabSkeleton />
+      ) : (
       <MetricsDataTable
         rowKey="signature"
         loading={loading}
@@ -593,6 +597,7 @@ export function ComparisonChangesTable({
               : undefined,
         })}
       />
+      )}
     </>
   )
 }

@@ -101,6 +101,7 @@ export function BaselineBuildTable({
  *   builds: object[],
  *   selectedBuildId?: string,
  *   onSelect: (buildId: string) => void,
+ *   onClear?: () => void,
  *   loading?: boolean,
  *   showSimilarityColumns?: boolean,
  * }} props
@@ -111,15 +112,29 @@ export function BaselineBuildPickerDialog({
   builds,
   selectedBuildId,
   onSelect,
+  onClear,
   loading,
   showSimilarityColumns = true,
 }) {
+  const canClear = Boolean(onClear && selectedBuildId)
+
   return (
     <Modal
       title="Select baseline build"
       open={open}
       onCancel={onClose}
-      footer={false}
+      footer={
+        canClear ? (
+          <Button
+            onClick={() => {
+              onClear()
+              onClose()
+            }}
+          >
+            Clear baseline
+          </Button>
+        ) : null
+      }
       width={720}
       destroyOnClose
     >

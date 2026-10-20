@@ -16,14 +16,16 @@
 import {
   ApartmentOutlined,
   AppstoreOutlined,
+  BranchesOutlined,
   DatabaseOutlined,
   ExperimentOutlined,
   FileSearchOutlined,
+  FilterOutlined,
   FlagOutlined,
+  FundOutlined,
   LineChartOutlined,
   PieChartOutlined,
   StopOutlined,
-  SwapOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons"
 import { Link } from "react-router-dom"
@@ -32,22 +34,42 @@ const METRICS_SUBMENU_KEY = "metrics-submenu"
 
 /** Relative to `/metrics/:groupId`. More specific first. */
 const PATH_ROUTES = {
+  "apps/:appId/builds/:buildId/coverage": { level: "app", page: "code-coverage" },
   "apps/:appId/builds/:buildId/tests": { level: "app", page: "tests" },
-  "apps/:appId/builds/:buildId/comparison": { level: "app", page: "comparison" },
-  "apps/:appId/builds/:buildId": { level: "app", page: "coverage" },
+  "apps/:appId/builds/:buildId/changes": { level: "app", page: "impacted-methods" },
+  "apps/:appId/builds/:buildId/impacted-tests": { level: "app", page: "impacted-tests" },
+  "apps/:appId/builds/:buildId/quality-gates": { level: "app", page: "quality-report" },
+  "apps/:appId/builds/:buildId/impact": { level: "app", page: "build-impact" },
+  "apps/:appId/builds/:buildId/comparison": { level: "app", page: "build-impact" },
+  "apps/:appId/builds/:buildId": { level: "app", page: "quality-report" },
   "apps/:appId/trends": { level: "app", page: "trends" },
   "apps/:appId/method-ignore-rules": { level: "app", page: "exclusion-rules" },
   "apps/:appId": { level: "app", page: "builds" },
   "release-tracks/:trackId/milestones/new": { level: "release-tracks", page: "milestone-new" },
-  "release-tracks/:trackId/milestones/:milestoneId": { level: "release-tracks", page: "milestone" },
+  "release-tracks/:trackId/milestones/:milestoneId/applications": {
+    level: "release-tracks",
+    page: "milestone-applications",
+  },
+  "release-tracks/:trackId/milestones/:milestoneId/tests": {
+    level: "release-tracks",
+    page: "milestone-tests",
+  },
+  "release-tracks/:trackId/milestones/:milestoneId": {
+    level: "release-tracks",
+    page: "milestone-applications",
+  },
   "release-tracks/:trackId/trends": { level: "release-tracks", page: "track-trends" },
   "release-tracks/new": { level: "release-tracks", page: "track-new" },
   "release-tracks/:trackId": { level: "release-tracks", page: "track" },
   "release-tracks": { level: "release-tracks", page: "release-tracks" },
-  "test-sessions/:testSessionId": { level: "test-sessions", page: "test-session" },
+  "test-sessions/:testSessionId/coverage": { level: "test-sessions", page: "session-coverage" },
+  "test-sessions/:testSessionId/builds": { level: "test-sessions", page: "session-coverage" },
+  "test-sessions/:testSessionId": { level: "test-sessions", page: "session-files" },
   "test-sessions": { level: "test-sessions", page: "test-sessions" },
+  "data-collection-settings": { level: "group", page: "data-collection-settings" },
   "data-management": { level: "group", page: "data-management" },
-  "": { level: "group", page: "apps" },
+  "apps": { level: "group", page: "apps" },
+  "": { level: "group", page: "release-tracks" },
 }
 
 function matchPattern(pattern, segments) {
@@ -110,6 +132,7 @@ function metricsPaths({ groupId, appId, buildId, testSessionId, trackId, milesto
   const trackTrends = track && `${track}/trends`
   const milestoneNew = track && `${track}/milestones/new`
   const milestone = track && milestoneId && `${track}/milestones/${encodeURIComponent(milestoneId)}`
+  const milestoneTests = milestone && `${milestone}/tests`
 
   return {
     group,
@@ -119,22 +142,28 @@ function metricsPaths({ groupId, appId, buildId, testSessionId, trackId, milesto
     trackTrends,
     milestoneNew,
     milestone,
+    milestoneTests,
+    apps: groupId && `${group}/apps`,
+    dataCollectionSettings: groupId && `${group}/data-collection-settings`,
     dataManagement: groupId && `${group}/data-management`,
     app,
     exclusionRules: app && `${app}/method-ignore-rules`,
     trends: app && `${app}/trends`,
     build,
+    buildCoverage: build && `${build}/coverage`,
     buildTests: build && `${build}/tests`,
-    buildComparison: build && `${build}/comparison`,
+    buildChanges: build && `${build}/changes`,
+    buildImpactedTests: build && `${build}/impacted-tests`,
     session,
+    sessionCoverage: session && `${session}/coverage`,
   }
 }
 
-function linkItem(to, label, icon) {
+function linkItem(to, label, icon, search) {
   return {
     key: to,
     icon,
-    label: <Link to={to}>{label}</Link>,
+    label: <Link to={search ? { pathname: to, search } : to}>{label}</Link>,
   }
 }
 
@@ -162,22 +191,30 @@ export function getMetricsSelectedKeys(location) {
   const p = metricsPaths(ctx)
   const byPage = {
     root: "/metrics",
-    apps: p.group,
+    apps: p.apps,
+    "data-collection-settings": p.dataCollectionSettings,
     "data-management": p.dataManagement,
     "test-sessions": p.sessions,
-    "test-session": p.session,
+    "session-files": p.session,
+    "session-coverage": p.sessionCoverage,
     "release-tracks": p.releaseTracks,
     "track-new": p.releaseTracks,
     track: p.track,
     "track-trends": p.trackTrends,
     "milestone-new": p.milestoneNew,
-    milestone: p.milestone,
+    "milestone-applications": p.milestone,
+    "milestone-tests": p.milestoneTests,
     builds: p.app,
     "exclusion-rules": p.exclusionRules,
     trends: p.trends,
+    "quality-report": p.build,
+    "code-coverage": p.buildCoverage,
     tests: p.buildTests,
-    coverage: p.build,
-    comparison: p.buildComparison,
+    "impacted-methods": p.buildChanges,
+    "impacted-tests": p.buildImpactedTests,
+    "build-impact": new URLSearchParams(location.search).get("section") === "impacted-tests"
+      ? p.buildImpactedTests
+      : p.buildChanges,
   }
   const key = byPage[ctx.page]
   return key ? [key] : []
@@ -211,9 +248,10 @@ export function getMetricsMenuItems(location) {
   } else {
     children = [
       contextSection(`group-${groupId}`, groupId, [
-        linkItem(p.group, "Apps", <AppstoreOutlined />),
-        linkItem(p.sessions, "Test Sessions", <ExperimentOutlined />),
         linkItem(p.releaseTracks, "Release tracks", <FlagOutlined />),
+        linkItem(p.apps, "Apps", <AppstoreOutlined />),
+        linkItem(p.sessions, "Test Sessions", <ExperimentOutlined />),
+        linkItem(p.dataCollectionSettings, "Data Collection Settings", <FilterOutlined />),
         linkItem(p.dataManagement, "Data Management", <DatabaseOutlined />),
       ]),
     ]
@@ -232,9 +270,11 @@ export function getMetricsMenuItems(location) {
         children.push(
           divider("app-build-divider"),
           contextSection(`build-${buildId}`, "Build", [
-            linkItem(p.build, "Coverage", <PieChartOutlined />),
-            linkItem(p.buildTests, "Tests", <ThunderboltOutlined />),
-            linkItem(p.buildComparison, "Comparison", <SwapOutlined />),
+            linkItem(p.build, "Quality Report", <PieChartOutlined />, location.search),
+            linkItem(p.buildCoverage, "Code Coverage", <FundOutlined />, location.search),
+            linkItem(p.buildTests, "Tests", <ThunderboltOutlined />, location.search),
+            linkItem(p.buildChanges, "Impacted Methods", <BranchesOutlined />, location.search),
+            linkItem(p.buildImpactedTests, "Impacted Tests", <ExperimentOutlined />, location.search),
           ])
         )
       }
@@ -248,20 +288,28 @@ export function getMetricsMenuItems(location) {
       if (page === "milestone-new" && p.milestoneNew) {
         childrenItems.push(linkItem(p.milestoneNew, "New milestone", <FlagOutlined />))
       }
-      if (page === "milestone" && p.milestone) {
-        childrenItems.push(linkItem(p.milestone, "Milestone report", <PieChartOutlined />))
-      }
       children.push(
         divider("group-track-divider"),
         contextSection(`track-${trackId}`, trackId, childrenItems)
       )
+
+      if (milestoneId && page !== "milestone-new") {
+        children.push(
+          divider("track-milestone-divider"),
+          contextSection(`milestone-${milestoneId}`, "Milestone", [
+            linkItem(p.milestone, "Applications", <AppstoreOutlined />),
+            linkItem(p.milestoneTests, "Tests", <ThunderboltOutlined />),
+          ])
+        )
+      }
     }
 
     if (level === "test-sessions" && testSessionId) {
       children.push(
         divider("group-session-divider"),
         contextSection(`session-${testSessionId}`, "Test Session", [
-          linkItem(p.session, "Session details", <FileSearchOutlined />),
+          linkItem(p.session, "Test files", <FileSearchOutlined />, location.search),
+          linkItem(p.sessionCoverage, "Coverage", <FundOutlined />, location.search),
         ])
       )
     }

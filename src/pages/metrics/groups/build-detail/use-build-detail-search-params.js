@@ -23,6 +23,17 @@ import {
 
 const QUERY_KEYS = BUILD_DETAIL_QUERY_KEYS
 
+/** Kept when coverage filters change so the Impact tab does not lose its section. */
+const PRESERVED_QUERY_KEYS = [
+  "section",
+  "methodSignature",
+  "testDefinitionId",
+  "hasImpactedTests",
+  "changeTypes",
+  "page",
+  "pageSize",
+]
+
 const LIST_PARAM_SEPARATOR = "\0"
 
 function serializeListQueryParam(searchParams, key) {
@@ -106,6 +117,14 @@ export function useBuildDetailSearchParams() {
         }
       })
       const params = buildBuildDetailSearchParams(merged)
+      const existingParams = new URLSearchParams(searchString)
+      PRESERVED_QUERY_KEYS.forEach((key) => {
+        existingParams.getAll(key).forEach((value) => {
+          if (value) {
+            params.append(key, value)
+          }
+        })
+      })
       const nextSearch = params.toString()
       if (nextSearch === searchString) {
         return

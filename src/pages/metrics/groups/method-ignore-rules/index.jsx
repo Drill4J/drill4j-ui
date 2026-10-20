@@ -167,7 +167,6 @@ export const MethodIgnoreRulesPage = () => {
   const [buildsLoading, setBuildsLoading] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [selectedBuild, setSelectedBuild] = useState(null)
-  const [sessionStats, setSessionStats] = useState(null)
   const [treeData, setTreeData] = useState([])
   const [affectedMethods, setAffectedMethods] = useState(0)
   const [totalMethods, setTotalMethods] = useState(0)
@@ -176,7 +175,6 @@ export const MethodIgnoreRulesPage = () => {
   const [loadingRules, setLoadingRules] = useState(true)
   const [loadingTree, setLoadingTree] = useState(false)
   const [loadingBuildStats, setLoadingBuildStats] = useState(false)
-  const [statsLoading, setStatsLoading] = useState(false)
   const [editing, setEditing] = useState(false)
   const [contextMenu, setContextMenu] = useState(null)
   const [formScrollToken, setFormScrollToken] = useState(0)
@@ -263,7 +261,6 @@ export const MethodIgnoreRulesPage = () => {
   useEffect(() => {
     if (!buildId) {
       setSelectedBuild(null)
-      setSessionStats(null)
       return
     }
     setSelectedBuild((current) => {
@@ -343,34 +340,6 @@ export const MethodIgnoreRulesPage = () => {
       .finally(() => {
         if (!cancelled) {
           setLoadingBuildStats(false)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [buildId])
-
-  useEffect(() => {
-    if (!buildId) {
-      setSessionStats(null)
-      return undefined
-    }
-    let cancelled = false
-    setStatsLoading(true)
-    MetricsAPI.getBuildTestSessionStats(buildId)
-      .then((data) => {
-        if (!cancelled) {
-          setSessionStats(data)
-        }
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          message.error(`Failed to fetch test session stats. ${error?.message}`)
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setStatsLoading(false)
         }
       })
     return () => {
@@ -620,14 +589,10 @@ export const MethodIgnoreRulesPage = () => {
         groupId={groupId}
         appId={appId}
         build={selectedBuild}
-        sessionCount={sessionStats?.sessionCount}
-        testRunCount={sessionStats?.testRunCount}
         loading={Boolean(buildId) && loadingBuildStats && !selectedBuild?.buildVersion}
-        statsLoading={statsLoading}
         onOpenPicker={() => setPickerOpen(true)}
         onClear={() => {
           setSelectedBuild(null)
-          setSessionStats(null)
           setBuildId(undefined)
         }}
       />
@@ -707,10 +672,10 @@ export const MethodIgnoreRulesPage = () => {
           </div>
 
           <Title level={5} style={{ marginTop: 0, marginBottom: 8 }}>
-            App structure
+            Code coverage treemap
             <TitleHelpTooltip
               title={APP_STRUCTURE_HELP}
-              ariaLabel="How to use the app structure treemap"
+              ariaLabel="How to use the code coverage treemap"
             />
           </Title>
           <div style={{ marginBottom: 24 }}>

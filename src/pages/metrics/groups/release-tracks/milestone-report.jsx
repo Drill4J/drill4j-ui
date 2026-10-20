@@ -13,26 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useEffect, useMemo, useRef, useState } from "react"
 import { CloseOutlined } from "@ant-design/icons"
-import { Segmented, Typography } from "antd"
-import { useLocation, useParams } from "react-router-dom"
-import { AppReportTile } from "./app-report-tile"
-import { MilestoneOverview, aggregateMilestone } from "./milestone-overview"
-import { MilestoneMockBanner } from "./mock-banner"
+import { Typography } from "antd"
+import { useOutletContext } from "react-router-dom"
+import { AppsReportTable } from "./apps-report-table"
 import {
-  DEFAULT_QUALITY_GATE,
   changeCoverageRatio,
   coverageRatio,
-  evaluateQualityGate,
 } from "./quality-gate"
-import { TestProjectTile } from "./test-project-tile"
-import {
-  MOCK_MILESTONES,
-  getMilestone,
-  getPreviousMilestone,
-  getTrack,
-} from "./mock-data"
+import { TestsReportTable } from "./tests-report-table"
 import "./release-tracks.css"
 
 const { Text } = Typography
@@ -45,70 +34,27 @@ function projectMatchesTestFilter(project, testFilter) {
   if (testFilter === "failed") {
     return apps.some((row) => (row.failed ?? 0) > 0)
   }
+  if (testFilter === "testsFailed") {
+    return apps.some((row) => (row.testsFailed ?? 0) > 0)
+  }
   return false
 }
 
-export function MilestoneReportPage() {
-  const { groupId, trackId, milestoneId } = useParams()
-  const location = useLocation()
-  const tilesListRef = useRef(null)
-  const pendingListScrollRef = useRef(false)
-  const milestone =
-    getMilestone(trackId, milestoneId) ??
-    MOCK_MILESTONES.find((item) => item.impact) ??
-    MOCK_MILESTONES[1]
-  const track = getTrack(milestone.trackId)
-  const previous = getPreviousMilestone(milestone)
-  const displayVersion = location.state?.mockVersion || milestone.version
-  const [baselineId, setBaselineId] = useState(previous?.id)
-  const baseline = MOCK_MILESTONES.find((item) => item.id === baselineId) ?? previous
-  const hasImpact = Boolean(baseline && milestone.impact)
+function useMilestoneContext() {
+  return useOutletContext()
+}
 
-  const [reportView, setReportView] = useState("apps")
-  const [qualityGate, setQualityGate] = useState(DEFAULT_QUALITY_GATE)
-  const [serviceFilter, setServiceFilter] = useState(null)
-  const [testFilter, setTestFilter] = useState(null)
-
-  useEffect(() => {
-    if (!pendingListScrollRef.current) {
-      return
-    }
-    pendingListScrollRef.current = false
-    tilesListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-  }, [reportView, serviceFilter, testFilter])
-
-  const baselineOptions = useMemo(
-    () =>
-      MOCK_MILESTONES.filter((item) => item.id !== milestone.id).map((item) => {
-        const otherTrack = getTrack(item.trackId)
-        return {
-          key: item.id,
-          label: item.version,
-          group: otherTrack?.name ?? item.trackId,
-        }
-      }),
-    [milestone.id]
-  )
-
-  const baselineByApp = useMemo(
-    () => Object.fromEntries((baseline?.apps ?? []).map((app) => [app.appId, app.buildId])),
-    [baseline]
-  )
-
-  const appTiles = (milestone.appRows ?? milestone.apps).map((app) => ({
-    ...app,
-    baselineBuildId: app.baselineBuildId ?? baselineByApp[app.appId] ?? null,
-  }))
-  const testProjectTiles = milestone.testProjectRows ?? []
-  const showAppView = reportView === "apps"
-  const summary = useMemo(
-    () => aggregateMilestone(appTiles, milestone.testProjects),
-    [appTiles, milestone.testProjects]
-  )
-  const qualityGateResult = useMemo(
-    () => evaluateQualityGate(appTiles, qualityGate, summary, hasImpact),
-    [appTiles, qualityGate, summary, hasImpact]
-  )
+export function MilestoneApplicationsPage() {
+  const {
+    groupId,
+    appTiles,
+    testProjectTiles,
+    hasImpact,
+    qualityGate,
+    appQualityGates,
+    serviceFilter,
+    onServiceFilterChange,
+  } = useMilestoneContext()
 
   const isAppFailing = (app) => {
     if (serviceFilter === "coverage") {
@@ -117,128 +63,101 @@ export function MilestoneReportPage() {
     if (serviceFilter === "change") {
       return changeCoverageRatio(app.changeCoverage) * 100 < qualityGate.serviceChangeCoverage
     }
+    if (serviceFilter === "appGateOverall") {
+      return appQualityGates.byApp[app.appId]?.overall !== "pass"
+    }
+    if (serviceFilter === "appGateImpact") {
+      return appQualityGates.byApp[app.appId]?.impact !== "pass"
+    }
     return false
-  }
-
-  const handleServiceFilterChange = (next) => {
-    setServiceFilter(next)
-    setTestFilter(null)
-    if (next) {
-      setReportView("apps")
-      pendingListScrollRef.current = true
-    }
-  }
-
-  const handleTestFilterChange = (next) => {
-    setTestFilter(next)
-    setServiceFilter(null)
-    if (next) {
-      setReportView("tests")
-      pendingListScrollRef.current = true
-    }
   }
 
   const visibleAppTiles = serviceFilter
     ? appTiles.filter((app) => isAppFailing(app))
     : appTiles
-  const visibleTestProjectTiles = testFilter
-    ? testProjectTiles.filter((project) => projectMatchesTestFilter(project, testFilter))
-    : testProjectTiles
 
   return (
     <div className="release-tracks-report">
-      <MilestoneMockBanner />
-      <MilestoneOverview
-        groupId={groupId}
-        version={displayVersion}
-        trackName={track?.name ?? trackId}
-        previousVersion={baseline?.version}
-        apps={appTiles}
-        testProjects={milestone.testProjects}
-        coverageByTestType={milestone.coverageByTestType}
-        milestoneCoverage={milestone.coverage}
-        showChangeCoverage={hasImpact}
-        baselineId={baseline?.id}
-        baselineOptions={baselineOptions}
-        onChangeBaseline={setBaselineId}
-        qualityGate={qualityGate}
-        onQualityGateChange={setQualityGate}
-        qualityGateResult={qualityGateResult}
-        serviceFilter={serviceFilter}
-        onServiceFilterChange={handleServiceFilterChange}
-        testFilter={testFilter}
-        onTestFilterChange={handleTestFilterChange}
-      />
-
-      <div ref={tilesListRef} className="release-tracks-report__list">
-        <div className="release-tracks-report__section-head">
-          <Segmented
-            value={reportView}
-            options={[
-              { label: "By app", value: "apps" },
-              { label: "By test project", value: "tests", disabled: !hasImpact },
-            ]}
-            onChange={(value) => {
-              setReportView(value)
-              if (value !== "apps") {
-                setServiceFilter(null)
-              }
-              if (value !== "tests") {
-                setTestFilter(null)
-              }
-            }}
-          />
-          {!showAppView && !testFilter ? (
-            <Text type="secondary">Sorted by number of affected apps</Text>
-          ) : null}
-        </div>
-
-        {showAppView && serviceFilter ? (
+      <div className="release-tracks-report__list">
+        {serviceFilter ? (
           <div className="release-tracks-report__filter-bar" role="status">
             <span className="release-tracks-report__filter-bar-text">
-              Showing <b>{visibleAppTiles.length}</b> apps below the{" "}
-              {serviceFilter === "coverage" ? "coverage %" : "change coverage"} target
+              {serviceFilter === "appGateOverall" || serviceFilter === "appGateImpact" ? (
+                <>
+                  Showing <b>{visibleAppTiles.length}</b> apps that are failing their{" "}
+                  {serviceFilter === "appGateOverall" ? "overall testing" : "impact testing"}{" "}
+                  quality gate
+                </>
+              ) : (
+                <>
+                  Showing <b>{visibleAppTiles.length}</b> apps below the{" "}
+                  {serviceFilter === "coverage" ? "coverage %" : "change coverage"} target
+                </>
+              )}
             </span>
             <button
               type="button"
               className="release-tracks-report__filter-bar-dismiss"
               aria-label="Clear apps filter"
-              onClick={() => handleServiceFilterChange(null)}
+              onClick={() => onServiceFilterChange(null)}
             >
               <CloseOutlined />
             </button>
           </div>
         ) : null}
 
-        {!showAppView && testFilter ? (
+        <AppsReportTable
+          apps={visibleAppTiles}
+          testProjects={testProjectTiles}
+          showChangeCoverage={hasImpact}
+          groupId={groupId}
+          qualityGate={qualityGate}
+        />
+      </div>
+    </div>
+  )
+}
+
+export function MilestoneTestsPage() {
+  const {
+    testProjectTiles,
+    hasImpact,
+    testFilter,
+    onTestFilterChange,
+  } = useMilestoneContext()
+
+  const visibleTestProjectTiles = testFilter
+    ? testProjectTiles.filter((project) =>
+        projectMatchesTestFilter(project, testFilter)
+      )
+    : testProjectTiles
+
+  return (
+    <div className="release-tracks-report">
+      <div className="release-tracks-report__list">
+        {testFilter ? (
           <div className="release-tracks-report__filter-bar" role="status">
             <span className="release-tracks-report__filter-bar-text">
-              Showing <b>{visibleTestProjectTiles.length}</b> test projects with{" "}
-              {testFilter === "neverExecuted" ? "never-executed" : "failed"} impacted tests
+              Showing <b>{visibleTestProjectTiles.length}</b>{" "}
+              {testFilter === "neverExecuted"
+                ? "test projects with missed impacted tests"
+                : testFilter === "testsFailed"
+                  ? "test projects with failed tests"
+                  : "test projects with failed impacted tests"}
             </span>
             <button
               type="button"
               className="release-tracks-report__filter-bar-dismiss"
               aria-label="Clear test project filter"
-              onClick={() => handleTestFilterChange(null)}
+              onClick={() => onTestFilterChange(null)}
             >
               <CloseOutlined />
             </button>
           </div>
         ) : null}
 
-        {showAppView ? (
-          <div className="release-tracks-report__tiles">
-            {visibleAppTiles.map((app) => (
-              <AppReportTile key={app.appId} app={app} showChangeCoverage={hasImpact} />
-            ))}
-          </div>
-        ) : hasImpact ? (
-          <div className="release-tracks-report__tiles release-tracks-report__tiles--tests">
-            {visibleTestProjectTiles.map((project) => (
-              <TestProjectTile key={project.testProjectId} project={project} />
-            ))}
-          </div>
+        {testProjectTiles.length ? (
+          <TestsReportTable projects={visibleTestProjectTiles} showImpact={hasImpact} />
         ) : (
           <Text type="secondary">
             No in-track comparison yet. Impact appears automatically when the next milestone is created on this track.
@@ -248,3 +167,4 @@ export function MilestoneReportPage() {
     </div>
   )
 }
+

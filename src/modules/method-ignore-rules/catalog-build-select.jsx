@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Modal, Table } from "antd"
-import { BuildIdentitySummary } from "../../components/metrics/build-identity-summary"
+import { Button, Modal, Skeleton, Table } from "antd"
+import {
+  BuildHeaderIdentity,
+  BuildVersionControl,
+} from "../../pages/metrics/groups/build-detail/build-info"
+import "../../pages/metrics/groups/release-tracks/release-tracks.css"
+import "../../pages/metrics/groups/build-detail/build-detail-layout.css"
 import "./catalog-build-select.css"
 
 /**
@@ -143,29 +148,14 @@ export function CatalogBuildPickerDialog({
 }
 
 /**
- * Preview-build identity card — same layout as build Coverage / Tests /
- * Comparison (`BuildIdentitySummary`), with Change / Clear for catalog pick.
+ * Selected-build card in the same style as the current build on the build
+ * report header (id, liveness, version-control summary), with Change / Clear.
  *
  * @param {{
  *   groupId: string,
  *   appId: string,
- *   build?: {
- *     buildId?: string,
- *     buildVersion?: string,
- *     branch?: string,
- *     commitSha?: string,
- *     commitAuthor?: string,
- *     commitMessage?: string,
- *     committedAt?: string,
- *     totalClasses?: number,
- *     totalMethods?: number,
- *     totalProbes?: number,
- *     appEnvIds?: string[],
- *   } | null,
- *   sessionCount?: number,
- *   testRunCount?: number,
+ *   build?: object | null,
  *   loading?: boolean,
- *   statsLoading?: boolean,
  *   onOpenPicker: () => void,
  *   onClear: () => void,
  *   emptyEyebrow?: string,
@@ -177,10 +167,7 @@ export function CatalogBuildFilter({
   groupId,
   appId,
   build,
-  sessionCount,
-  testRunCount,
   loading = false,
-  statsLoading = false,
   onOpenPicker,
   onClear,
   emptyEyebrow = "Preview build",
@@ -190,7 +177,15 @@ export function CatalogBuildFilter({
   const buildId = build?.buildId
   const hasBuild = Boolean(buildId)
 
-  if (!hasBuild && !loading) {
+  if (loading) {
+    return (
+      <div className="catalog-build-filter">
+        <Skeleton active title={{ width: "40%" }} paragraph={{ rows: 1 }} />
+      </div>
+    )
+  }
+
+  if (!hasBuild) {
     return (
       <div className="catalog-build-filter">
         <button
@@ -206,11 +201,6 @@ export function CatalogBuildFilter({
     )
   }
 
-  const buildBasePath =
-    groupId && appId && buildId
-      ? `/metrics/${groupId}/apps/${encodeURIComponent(appId)}/builds/${encodeURIComponent(buildId)}`
-      : undefined
-
   return (
     <div className="catalog-build-filter catalog-build-filter--selected">
       <div className="catalog-build-filter__actions">
@@ -221,14 +211,10 @@ export function CatalogBuildFilter({
           Clear
         </Button>
       </div>
-      <BuildIdentitySummary
-        build={build}
-        sessionCount={sessionCount}
-        testRunCount={testRunCount}
-        testsHref={buildBasePath ? `${buildBasePath}/tests` : undefined}
-        loading={loading}
-        statsLoading={statsLoading}
-      />
+      <div className="catalog-build-filter__build-widget">
+        <BuildHeaderIdentity build={build} groupId={groupId} appId={appId} />
+        <BuildVersionControl build={build} groupId={groupId} appId={appId} />
+      </div>
     </div>
   )
 }

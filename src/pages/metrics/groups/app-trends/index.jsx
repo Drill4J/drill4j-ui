@@ -159,12 +159,10 @@ export const AppTrendsPage = () => {
   const [changePoints, setChangePoints] = useState([])
   const [pickerBuilds, setPickerBuilds] = useState([])
   const [baselineBuild, setBaselineBuild] = useState()
-  const [sessionStats, setSessionStats] = useState(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [coverageLoading, setCoverageLoading] = useState(false)
   const [changesLoading, setChangesLoading] = useState(false)
   const [baselineLoading, setBaselineLoading] = useState(false)
-  const [statsLoading, setStatsLoading] = useState(false)
   const [pickerLoading, setPickerLoading] = useState(false)
 
   const sharedFilters = useMemo(
@@ -246,7 +244,7 @@ export const AppTrendsPage = () => {
       const params = new URLSearchParams()
       params.set("baselineBuildId", baselineBuildId)
       navigate(
-        `/metrics/${groupId}/apps/${appId}/builds/${encodeURIComponent(point.buildId)}/comparison?${params.toString()}`
+        `/metrics/${groupId}/apps/${appId}/builds/${encodeURIComponent(point.buildId)}/impact?${params.toString()}`
       )
     },
     [appId, baselineBuildId, groupId, navigate]
@@ -283,36 +281,6 @@ export const AppTrendsPage = () => {
     }
 
     loadBaselineBuild()
-    return () => {
-      cancelled = true
-    }
-  }, [baselineBuildId])
-
-  useEffect(() => {
-    if (!baselineBuildId) {
-      setSessionStats(null)
-      return undefined
-    }
-
-    let cancelled = false
-    setStatsLoading(true)
-    API.getBuildTestSessionStats(baselineBuildId)
-      .then((data) => {
-        if (!cancelled) {
-          setSessionStats(data)
-        }
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          message.error(`Failed to fetch test session stats. ${error?.message}`)
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setStatsLoading(false)
-        }
-      })
-
     return () => {
       cancelled = true
     }
@@ -420,10 +388,7 @@ export const AppTrendsPage = () => {
         groupId={groupId}
         appId={appId}
         build={selectedBaselineBuild}
-        sessionCount={sessionStats?.sessionCount}
-        testRunCount={sessionStats?.testRunCount}
         loading={Boolean(baselineBuildId) && (baselineLoading || !selectedBaselineBuild)}
-        statsLoading={statsLoading}
         onOpenPicker={handleOpenPicker}
         onClear={() => updateQueryParams({ baselineBuildId: undefined })}
         emptyEyebrow="Baseline"
@@ -466,6 +431,7 @@ export const AppTrendsPage = () => {
         loading={pickerLoading}
         showSimilarityColumns={false}
         onSelect={(value) => updateQueryParams({ baselineBuildId: value })}
+        onClear={() => updateQueryParams({ baselineBuildId: undefined })}
       />
     </>
   )

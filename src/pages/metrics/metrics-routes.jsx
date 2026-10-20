@@ -13,28 +13,42 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { createRoutesFromElements, Outlet, Route } from "react-router-dom"
+import { createRoutesFromElements, Navigate, Outlet, Route } from "react-router-dom"
 import { GroupMetricsLayout } from "./group-metrics-layout"
 import { GroupsPage } from "./groups"
 import { GroupAppsPage } from "./groups/group-apps"
+import { DataCollectionSettingsPage } from "./groups/data-collection-settings"
 import { DataManagementPage } from "./groups/data-management"
 import { AppDetailLayout } from "./groups/app-detail"
 import { AppHubRoute } from "./groups/app-hub"
 import { AppTrendsPage } from "./groups/app-trends"
 import { MethodIgnoreRulesPage } from "./groups/method-ignore-rules"
-import { BuildDetailLayout, BuildSummaryPage, BuildTestsPage, BuildComparisonPage } from "./groups/build-detail"
+import {
+  BuildDetailLayout,
+  BuildSummaryPage,
+  BuildTestsPage,
+  BuildImpactPage,
+  BuildComparisonRedirect,
+  BuildQualityGatesPage,
+  BuildQualityReportRedirect,
+} from "./groups/build-detail"
 import { TestSessionsPage } from "./groups/test-sessions"
 import {
   TestSessionLayout,
   TestSessionResultsPage,
+  TestSessionBuildsRedirect,
 } from "./groups/test-session-detail"
 import { ReleaseTracksPage } from "./groups/release-tracks"
 import { CreateTrackPage } from "./groups/release-tracks/create-track"
 import { CreateMilestonePage } from "./groups/release-tracks/create-milestone"
-import { MilestoneReportPage } from "./groups/release-tracks/milestone-report"
+import { MilestoneDetailLayout } from "./groups/release-tracks/milestone-layout"
+import {
+  MilestoneApplicationsPage,
+  MilestoneTestsPage,
+} from "./groups/release-tracks/milestone-report"
 import { TrackPage } from "./groups/release-tracks/track-page"
 import { TrackTrendsPage } from "./groups/release-tracks/track-trends"
-import { getTrack } from "./groups/release-tracks/mock-data"
+import { getMilestone, getTrack, releaseTrackPath } from "./groups/release-tracks/mock-data"
 
 /**
  * Group is the metrics context (like Report Portal project).
@@ -46,7 +60,17 @@ export const metricsRoutes = (
   <>
     <Route index handle={{ breadcrumb: "Groups" }} element={<GroupsPage />} />
     <Route path=":groupId" handle={{ breadcrumb: "groupId" }} element={<GroupMetricsLayout />}>
-      <Route index element={<GroupAppsPage />} />
+      <Route index element={<Navigate to="release-tracks" replace />} />
+      <Route
+        path="apps"
+        handle={{ breadcrumb: "Apps" }}
+        element={<GroupAppsPage />}
+      />
+      <Route
+        path="data-collection-settings"
+        handle={{ breadcrumb: "Data Collection Settings" }}
+        element={<DataCollectionSettingsPage />}
+      />
       <Route
         path="data-management"
         handle={{ breadcrumb: "Data Management" }}
@@ -71,36 +95,56 @@ export const metricsRoutes = (
           handle={{ breadcrumb: "buildId" }}
           element={<BuildDetailLayout />}
         >
-          <Route index element={<BuildSummaryPage />} />
+          <Route index element={<BuildQualityGatesPage />} />
+          <Route path="coverage" element={<BuildSummaryPage />} />
+          <Route path="quality-gates" element={<BuildQualityReportRedirect />} />
           <Route path="tests" element={<BuildTestsPage />} />
-          <Route path="comparison" element={<BuildComparisonPage />} />
+          <Route path="changes" element={<BuildImpactPage />} />
+          <Route path="impacted-tests" element={<BuildImpactPage />} />
+          <Route path="impact" element={<BuildComparisonRedirect />} />
+          <Route path="comparison" element={<BuildComparisonRedirect />} />
         </Route>
       </Route>
       <Route path="release-tracks" handle={{ breadcrumb: "Release tracks" }} element={<Outlet />}>
         <Route index element={<ReleaseTracksPage />} />
         <Route path="new" handle={{ breadcrumb: "New track" }} element={<CreateTrackPage />} />
         <Route
-          path=":trackId/trends"
-          handle={{ breadcrumb: "Trends" }}
-          element={<TrackTrendsPage />}
-        />
-        <Route
-          path=":trackId/milestones/new"
-          handle={{ breadcrumb: "New milestone" }}
-          element={<CreateMilestonePage />}
-        />
-        <Route
-          path=":trackId/milestones/:milestoneId"
-          handle={{ breadcrumb: "milestoneId" }}
-          element={<MilestoneReportPage />}
-        />
-        <Route
           path=":trackId"
           handle={{
             breadcrumb: ({ params }) => getTrack(params.trackId)?.name ?? params.trackId,
           }}
-          element={<TrackPage />}
-        />
+          element={<Outlet />}
+        >
+          <Route index element={<TrackPage />} />
+          <Route path="trends" handle={{ breadcrumb: "Trends" }} element={<TrackTrendsPage />} />
+          <Route
+            path="milestones"
+            handle={{
+              breadcrumb: "Milestones",
+              breadcrumbPath: ({ params }) => releaseTrackPath(params.groupId, params.trackId),
+            }}
+            element={<Outlet />}
+          >
+            <Route index element={<Navigate to=".." replace />} />
+            <Route
+              path="new"
+              handle={{ breadcrumb: "New milestone" }}
+              element={<CreateMilestonePage />}
+            />
+            <Route
+              path=":milestoneId"
+              handle={{
+                breadcrumb: ({ params }) =>
+                  getMilestone(params.trackId, params.milestoneId)?.version ?? params.milestoneId,
+              }}
+              element={<MilestoneDetailLayout />}
+            >
+              <Route index element={<MilestoneApplicationsPage />} />
+              <Route path="applications" element={<Navigate to=".." replace />} />
+              <Route path="tests" element={<MilestoneTestsPage />} />
+            </Route>
+          </Route>
+        </Route>
       </Route>
       <Route path="test-sessions" handle={{ breadcrumb: "Test Sessions" }} element={<Outlet />}>
         <Route index element={<TestSessionsPage />} />
@@ -110,6 +154,8 @@ export const metricsRoutes = (
           element={<TestSessionLayout />}
         >
           <Route index element={<TestSessionResultsPage />} />
+          <Route path="builds" element={<TestSessionBuildsRedirect />} />
+          <Route path="coverage" element={<TestSessionResultsPage />} />
         </Route>
       </Route>
     </Route>

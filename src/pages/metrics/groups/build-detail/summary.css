@@ -1,3 +1,11 @@
+.build-comparison-details {
+  margin-top: 8px;
+}
+
+#build-impacted-tests {
+  scroll-margin-top: 16px;
+}
+
 .build-summary-page__title.ant-typography {
   margin: 16px 0 14px !important;
   letter-spacing: -0.02em;

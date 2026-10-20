@@ -13,5 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { Navigate, useLocation } from "react-router-dom"
+
 export { TestSessionLayout } from "./layout"
 export { TestSessionResultsPage } from "./results"
+
+/** Old /builds URLs redirect to Coverage, keeping query params. */
+export function TestSessionBuildsRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: "../coverage", search }} replace />
+}

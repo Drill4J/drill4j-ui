@@ -4,11 +4,12 @@
 
 .catalog-build-filter--selected {
   position: relative;
+  padding-right: 108px;
 }
 
 .catalog-build-filter__actions {
   position: absolute;
-  top: 4px;
+  top: 2px;
   right: 0;
   z-index: 1;
   display: inline-flex;
@@ -23,8 +24,18 @@
   line-height: 1.3;
 }
 
-.catalog-build-filter .build-identity-summary {
-  margin-bottom: 0;
+.catalog-build-filter__build-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.catalog-build-filter__build-widget .build-vcs {
+  width: 100%;
+  min-width: 0;
 }
 
 .catalog-build-filter__eyebrow {

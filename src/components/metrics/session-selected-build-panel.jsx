@@ -14,13 +14,18 @@
  * limitations under the License.
  */
 import { useEffect, useState } from "react"
-import { message } from "antd"
-import { BuildIdentitySummary } from "./build-identity-summary"
+import { message, Skeleton } from "antd"
+import {
+  BuildHeaderIdentity,
+  BuildVersionControl,
+} from "../../pages/metrics/groups/build-detail/build-info"
 import * as API from "../../modules/metrics/api-metrics"
+import "../../pages/metrics/groups/release-tracks/release-tracks.css"
+import "../../pages/metrics/groups/build-detail/build-detail-layout.css"
 
 /**
- * Build identity for the selected affected build — same card as build
- * Coverage / Tests / Comparison tabs (`GET /api/metrics/builds/:buildId`).
+ * Selected affected build, in the same header style as the build report:
+ * group:app:version, liveness, and version control.
  *
  * @param {{
  *   groupId: string,
@@ -30,8 +35,6 @@ import * as API from "../../modules/metrics/api-metrics"
 export function SessionSelectedBuildPanel({ groupId, buildId }) {
   const [build, setBuild] = useState()
   const [loading, setLoading] = useState(true)
-  const [sessionStats, setSessionStats] = useState()
-  const [statsLoading, setStatsLoading] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -61,52 +64,18 @@ export function SessionSelectedBuildPanel({ groupId, buildId }) {
     }
   }, [buildId])
 
-  useEffect(() => {
-    let cancelled = false
-
-    const loadStats = async () => {
-      setStatsLoading(true)
-      try {
-        const data = await API.getBuildTestSessionStats(buildId)
-        if (!cancelled) {
-          setSessionStats(data)
-        }
-      } catch (error) {
-        if (!cancelled) {
-          message.error(`Failed to fetch test session stats. ${error?.message}`)
-        }
-      } finally {
-        if (!cancelled) {
-          setStatsLoading(false)
-        }
-      }
-    }
-
-    loadStats()
-    return () => {
-      cancelled = true
-    }
-  }, [buildId])
-
-  const appId = build?.appId
-  const buildBasePath =
-    groupId && appId && buildId
-      ? `/metrics/${groupId}/apps/${encodeURIComponent(appId)}/builds/${encodeURIComponent(buildId)}`
-      : undefined
-  const exclusionsHref =
-    groupId && appId && buildId
-      ? `/metrics/${groupId}/apps/${encodeURIComponent(appId)}/method-ignore-rules?buildId=${encodeURIComponent(buildId)}`
-      : undefined
+  if (loading) {
+    return <Skeleton active title={{ width: "32%" }} paragraph={{ rows: 1 }} />
+  }
 
   return (
-    <BuildIdentitySummary
-      build={build}
-      sessionCount={sessionStats?.sessionCount}
-      testRunCount={sessionStats?.testRunCount}
-      testsHref={buildBasePath ? `${buildBasePath}/tests` : undefined}
-      exclusionsHref={exclusionsHref}
-      loading={loading}
-      statsLoading={statsLoading}
-    />
+    <div className="app-quality-gate-header app-quality-gate-header--summary">
+      <header className="app-quality-gate-header__header">
+        <div className="app-quality-gate-header__identity">
+          <BuildHeaderIdentity build={build} groupId={groupId} appId={build?.appId} />
+        </div>
+        <BuildVersionControl build={build} groupId={groupId} appId={build?.appId} />
+      </header>
+    </div>
   )
 }

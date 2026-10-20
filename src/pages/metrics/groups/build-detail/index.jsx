@@ -16,4 +16,5 @@
 export { BuildDetailLayout } from "./layout"
 export { BuildSummaryPage } from "./summary"
 export { BuildTestsPage } from "./tests"
-export { BuildComparisonPage } from "./comparison"
+export { BuildComparisonRedirect, BuildImpactPage } from "./comparison"
+export { BuildQualityGatesPage, BuildQualityReportRedirect } from "./build-report-header"

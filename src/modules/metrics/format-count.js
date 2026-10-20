@@ -30,3 +30,21 @@ export function formatCompactCount(value) {
   const thousands = Math.round((n / 1000) * 10) / 10
   return `${thousands}k`
 }
+
+/**
+ * Shorten counts from 1000 up: `999`, `1K`, `2.5K`.
+ * @param {number | null | undefined} value
+ * @returns {string}
+ */
+export function formatCountK(value) {
+  if (value == null || Number.isNaN(Number(value))) {
+    return "—"
+  }
+  const n = Number(value)
+  if (Math.abs(n) < 1000) {
+    return String(Math.round(n))
+  }
+  const thousands = Math.round((n / 1000) * 10) / 10
+  const text = Number.isInteger(thousands) ? String(thousands) : thousands.toFixed(1)
+  return `${text}K`
+}

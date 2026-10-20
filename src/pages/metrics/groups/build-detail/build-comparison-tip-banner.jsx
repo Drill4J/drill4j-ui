@@ -69,18 +69,51 @@ function MockComparisonVisual() {
 }
 
 /**
- * On-page tip explaining how build comparison works.
+ * On-page tip for the Impact → Changes tab.
  */
-export function BuildComparisonTipBanner() {
+export function BuildChangesTipBanner() {
   return (
     <UiTipBanner
-      tipId="buildComparison"
-      title="Comparison page: catch regressions before shipping"
-      description="See what changed since the baseline — differing methods, coverage of new code, and which tests are most likely to break."
+      tipId="buildComparisonChanges"
+      title="Changes: what differs from the baseline"
+      description="Methods added, modified, or deleted since the baseline, and how much of that new code is covered."
       icon={<DiffOutlined />}
       visual={<MockComparisonVisual />}
-      dismissAriaLabel="Dismiss build comparison tip"
-      style={{ marginTop: 0, marginBottom: 16 }}
+      dismissAriaLabel="Dismiss changes tip"
+      style={{ marginTop: 16, marginBottom: 16 }}
+    />
+  )
+}
+
+function MockImpactedTestsVisual() {
+  return (
+    <svg
+      width="120"
+      height="72"
+      viewBox="0 0 120 72"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="16" y="12" width="88" height="14" rx="4" fill="#2f8eea" />
+      <rect x="16" y="32" width="88" height="14" rx="4" fill="#87BCEC" />
+      <rect x="16" y="52" width="88" height="10" rx="4" fill="#eaf4fc" stroke="#cfe4fb" />
+    </svg>
+  )
+}
+
+/**
+ * On-page tip for the Impact → Impacted Tests tab.
+ */
+export function BuildImpactedTestsTipBanner() {
+  return (
+    <UiTipBanner
+      tipId="buildComparisonImpactedTests"
+      title="Impacted tests: what to run before shipping"
+      description="Tests most likely to break because they exercise methods that changed since the baseline."
+      icon={<DiffOutlined />}
+      visual={<MockImpactedTestsVisual />}
+      dismissAriaLabel="Dismiss impacted tests tip"
+      style={{ marginTop: 16, marginBottom: 16 }}
     />
   )
 }

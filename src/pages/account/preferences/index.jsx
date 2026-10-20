@@ -14,13 +14,18 @@
  * limitations under the License.
  */
 import { useState } from "react"
-import { Button, Space, Switch, Typography, message } from "antd"
+import { Button, Select, Space, Switch, Typography, message } from "antd"
 import {
   areUiTipsEnabled,
   hasDismissedUiTips,
   resetAllUiTips,
   setUiTipsEnabled,
 } from "../../../modules/ui-tips/ui-tips-storage"
+import {
+  TREEMAP_COLORBLIND_MODE_OPTIONS,
+  getTreemapColorblindMode,
+  setTreemapColorblindMode,
+} from "../../../modules/preferences/treemap-palette-storage"
 import "./preferences.css"
 
 const { Text } = Typography
@@ -28,6 +33,7 @@ const { Text } = Typography
 export const PreferencesPage = () => {
   const [tipsEnabled, setTipsEnabled] = useState(areUiTipsEnabled)
   const [hasDismissed, setHasDismissed] = useState(hasDismissedUiTips)
+  const [treemapPalette, setTreemapPalette] = useState(getTreemapColorblindMode)
 
   const handleToggle = (checked) => {
     setUiTipsEnabled(checked)
@@ -43,6 +49,12 @@ export const PreferencesPage = () => {
     resetAllUiTips()
     setHasDismissed(false)
     message.success("Dismissed UI tips restored for this browser")
+  }
+
+  const handleTreemapPaletteChange = (value) => {
+    const next = setTreemapColorblindMode(value)
+    setTreemapPalette(next)
+    message.success("Treemap palette updated for this browser")
   }
 
   return (
@@ -74,6 +86,23 @@ export const PreferencesPage = () => {
           <Button onClick={handleReset} disabled={!hasDismissed}>
             Reset UI tips
           </Button>
+        </div>
+
+        <div className="preferences-row">
+          <div className="preferences-copy">
+            <Text strong>Treemap colorblind palette</Text>
+            <Text type="secondary">
+              Colorblind-friendly palette for coverage treemaps. Stored in this
+              browser and applied to every treemap.
+            </Text>
+          </div>
+          <Select
+            value={treemapPalette}
+            onChange={handleTreemapPaletteChange}
+            options={TREEMAP_COLORBLIND_MODE_OPTIONS}
+            style={{ width: 180 }}
+            aria-label="Treemap colorblind palette"
+          />
         </div>
       </Space>
     </div>

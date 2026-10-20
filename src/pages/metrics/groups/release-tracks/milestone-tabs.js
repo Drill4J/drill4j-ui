@@ -13,16 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Alert } from "antd"
+export const MILESTONE_TABS = [
+  { key: "applications", label: "Applications", path: "" },
+  { key: "tests", label: "Tests", path: "tests" },
+]
 
-export function MilestoneMockBanner() {
-  return (
-    <Alert
-      className="release-tracks-mock-banner"
-      type="warning"
-      showIcon
-      message="UI mock"
-      description="These pages are a layout sketch. They use static data and are not connected to the admin API."
-    />
-  )
+/** Segment-based so percent-encoded milestone ids still resolve. */
+export function resolveMilestoneTab(pathname) {
+  const segments = String(pathname || "").split("/").filter(Boolean)
+  const milestonesIndex = segments.lastIndexOf("milestones")
+  const suffix =
+    milestonesIndex === -1 ? "" : segments.slice(milestonesIndex + 2).join("/")
+  return MILESTONE_TABS.find((tab) => tab.path === suffix)?.key ?? "applications"
 }

@@ -66,7 +66,11 @@ export function addMockTrack(name) {
     id = `${base}-${suffix}`
     suffix += 1
   }
-  const track = { id, name: trimmed, createdAt: new Date().toISOString() }
+  const track = {
+    id,
+    name: trimmed,
+    createdAt: new Date().toISOString(),
+  }
   createdTracks.push(track)
   return track
 }
@@ -170,11 +174,23 @@ const MOCK_MAIN_012_APPS = MOCK_SERVICE_IDS.map((appId, index) => ({
 }))
 
 function splitImpacted(seed) {
-  const impacted = 4 + (seed % 9)
-  const neverExecuted = seed % 7 === 0 ? 1 : 0
-  const failed = seed % 11 === 0 ? 1 : 0
-  const passed = Math.max(0, impacted - neverExecuted - failed)
-  return { impacted, neverExecuted, passed, failed }
+  const impacted = 6 + (seed % 8)
+  const neverExecuted = seed % 5 === 0 ? 1 : 0
+  const executed = Math.max(0, impacted - neverExecuted)
+  const failed = seed % 3 === 0 ? Math.max(1, Math.round(executed * 0.22)) : 0
+  const passed = Math.max(0, executed - failed)
+  const testsExecuted = impacted * 4 + 12 + (seed % 9)
+  const testsFailed = seed % 4 === 0 ? Math.max(1, Math.round(testsExecuted * 0.07)) : 0
+  const testsPassed = Math.max(0, testsExecuted - testsFailed)
+  return {
+    impacted,
+    neverExecuted,
+    passed,
+    failed,
+    testsExecuted,
+    testsPassed,
+    testsFailed,
+  }
 }
 
 /** Catalog of test types that can mark test projects. Null = Other (no type). */
@@ -235,7 +251,7 @@ function sumField(rows, field) {
   return rows.reduce((total, row) => total + (row[field] ?? 0), 0)
 }
 
-const MOCK_TEST_PROJECT_ROWS = MOCK_TEST_PROJECT_SPECS.map((spec, projectIndex) => {
+export const MOCK_TEST_PROJECT_ROWS = MOCK_TEST_PROJECT_SPECS.map((spec, projectIndex) => {
   const testType = resolveTestType(spec.testTypeId)
   const apps = pickServiceIds(spec.take, spec.stride, spec.offset).map((appId, appIndex) => ({
     appId,
@@ -250,7 +266,7 @@ const MOCK_TEST_PROJECT_ROWS = MOCK_TEST_PROJECT_SPECS.map((spec, projectIndex) 
   }
 }).sort((left, right) => right.apps.length - left.apps.length || left.testProjectId.localeCompare(right.testProjectId))
 
-const MOCK_TEST_PROJECTS = MOCK_TEST_PROJECT_ROWS.map((project) => ({
+export const MOCK_TEST_PROJECTS = MOCK_TEST_PROJECT_ROWS.map((project) => ({
   testProjectId: project.testProjectId,
   testTypeId: project.testTypeId,
   testTypeName: project.testTypeName,
@@ -258,6 +274,9 @@ const MOCK_TEST_PROJECTS = MOCK_TEST_PROJECT_ROWS.map((project) => ({
   neverExecuted: sumField(project.apps, "neverExecuted"),
   passed: sumField(project.apps, "passed"),
   failed: sumField(project.apps, "failed"),
+  testsExecuted: sumField(project.apps, "testsExecuted"),
+  testsPassed: sumField(project.apps, "testsPassed"),
+  testsFailed: sumField(project.apps, "testsFailed"),
 }))
 
 const IMPACTED_TESTS_BY_APP = MOCK_TEST_PROJECT_ROWS.reduce((acc, project) => {

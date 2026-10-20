@@ -13,7 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Space } from "antd"
+import { useEffect, useState } from "react"
+import { message, Space, Typography } from "antd"
+import { useParams } from "react-router-dom"
+import { coverageUnitSlicesToChart } from "../../../../../components/charts/coverage-pie-chart"
+import { CoverageTreemapCanvas } from "../../../../../components/charts/treemap-canvas"
+import { BuildTabSkeleton } from "../../../../../components/metrics/build-tab-skeleton"
+import { CoverageAppStructureTitle } from "../../../../../components/metrics/coverage-section-titles"
+import { CoverageProgressBar } from "../../../../../components/metrics/coverage-progress-bars"
+import {
+  getBuildCoverageByMethods,
+  getBuildCoverageByProbes,
+  getChangesCoverageTreemap,
+} from "../../../../../modules/metrics/api-metrics"
 import { ComparisonChangesTable } from "./changes-table"
 import { ComparisonChangesFilterChips } from "./comparison-changes-filter-chips"
 
@@ -22,6 +34,7 @@ import { ComparisonChangesFilterChips } from "./comparison-changes-filter-chips"
  *   build: object,
  *   baselineBuild: object,
  *   coverageFilters?: { testResults?: string[], testProjectIds?: string[], envIds?: string[], branches?: string[] },
+ *   baselineBuildId?: string,
  *   includeOtherBuilds?: boolean,
  *   changeTypes?: string[],
  *   hasImpactedTests?: boolean,
@@ -45,6 +58,7 @@ export function ChangesSection({
   build,
   baselineBuild,
   coverageFilters,
+  baselineBuildId,
   includeOtherBuilds = true,
   changeTypes,
   hasImpactedTests,
@@ -63,12 +77,128 @@ export function ChangesSection({
   onCopyMethodLink,
   onImpactedMethodsTotalChange,
 }) {
+  const { buildId } = useParams()
+  const [changeCoverage, setChangeCoverage] = useState(null)
+  const [methodsCoverage, setMethodsCoverage] = useState(null)
+  const [coverageLoading, setCoverageLoading] = useState(true)
+  const [treemapRoots, setTreemapRoots] = useState([])
+  const [treemapLoading, setTreemapLoading] = useState(true)
+
+  useEffect(() => {
+    if (!buildId || !baselineBuildId) {
+      setChangeCoverage(null)
+      setMethodsCoverage(null)
+      setCoverageLoading(false)
+      return undefined
+    }
+
+    let cancelled = false
+    setCoverageLoading(true)
+
+    Promise.all([
+      getBuildCoverageByProbes(buildId, { ...coverageFilters, baselineBuildId }),
+      getBuildCoverageByMethods(buildId, { ...coverageFilters, baselineBuildId }),
+    ])
+      .then(([probes, methods]) => {
+        if (!cancelled) {
+          setChangeCoverage(probes)
+          setMethodsCoverage(methods)
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          message.error(`Failed to fetch changes coverage. ${error?.message}`)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCoverageLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [baselineBuildId, buildId, coverageFilters])
+
+  useEffect(() => {
+    if (!buildId || !baselineBuildId) {
+      setTreemapRoots([])
+      setTreemapLoading(false)
+      return undefined
+    }
+
+    let cancelled = false
+    setTreemapLoading(true)
+
+    getChangesCoverageTreemap(buildId, baselineBuildId, {
+      ...coverageFilters,
+      includeOtherBuilds,
+    })
+      .then((data) => {
+        if (!cancelled) {
+          setTreemapRoots(data ?? [])
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          message.error(`Failed to fetch changes treemap. ${error?.message}`)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setTreemapLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [baselineBuildId, buildId, coverageFilters, includeOtherBuilds])
+
+  const showTreemapSkeleton = Boolean(baselineBuildId) && treemapLoading && treemapRoots.length === 0
+
   return (
     <Space
       direction="vertical"
       size={16}
       style={{ display: "flex", width: "100%", maxWidth: "100%", minWidth: 0 }}
     >
+      <div>
+        <Typography.Title level={5} className="build-total-coverage__title">
+          Changes coverage
+        </Typography.Title>
+        <div className="coverage-progress-bars">
+          <CoverageProgressBar
+            title="Changed code coverage"
+            coverageUnit="probes"
+            slices={coverageUnitSlicesToChart(changeCoverage)}
+            loading={coverageLoading}
+          />
+          <CoverageProgressBar
+            title="Changed methods coverage"
+            coverageUnit="methods"
+            slices={coverageUnitSlicesToChart(methodsCoverage)}
+            loading={coverageLoading}
+            sliceLabel="count"
+          />
+        </div>
+      </div>
+      {baselineBuildId ? (
+        <div id="build-changes-treemap" className="build-section-target">
+          {showTreemapSkeleton ? (
+            <BuildTabSkeleton kind="code" />
+          ) : (
+            <>
+              <CoverageAppStructureTitle title="Changes coverage treemap" />
+              <CoverageTreemapCanvas
+                roots={treemapRoots}
+                rootsLoading={treemapLoading}
+              />
+            </>
+          )}
+        </div>
+      ) : null}
       <ComparisonChangesFilterChips
         changeTypes={changeTypes}
         hasImpactedTests={hasImpactedTests}

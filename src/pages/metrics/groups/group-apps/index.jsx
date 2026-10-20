@@ -14,9 +14,16 @@
  * limitations under the License.
  */
 import { useEffect, useState } from "react"
-import { Table, message } from "antd"
+import { Table, Tag, message } from "antd"
 import { Link, useParams } from "react-router-dom"
 import * as API from "../../../../modules/metrics/api-metrics"
+import { appQualityGateStatus } from "../app-quality-gate-mock"
+
+const GATE_STATE = {
+  pass: { label: "Passing", color: "success" },
+  fail: { label: "Failing", color: "warning" },
+  unset: { label: "Not set", color: "default" },
+}
 
 export const GroupAppsPage = () => {
   const { groupId } = useParams()
@@ -50,6 +57,14 @@ export const GroupAppsPage = () => {
       render: (appId) => (
         <Link to={`/metrics/${groupId}/apps/${appId}`}>{appId}</Link>
       ),
+    },
+    {
+      title: "Quality gate",
+      key: "qualityGate",
+      render: (_, record) => {
+        const state = GATE_STATE[appQualityGateStatus(record.appId)] ?? GATE_STATE.unset
+        return <Tag color={state.color}>{state.label}</Tag>
+      },
     },
   ]
 

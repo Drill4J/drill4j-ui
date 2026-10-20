@@ -16,7 +16,6 @@
 import { Button, Table, Typography } from "antd"
 import { PlusOutlined } from "@ant-design/icons"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { MilestoneMockBanner } from "./mock-banner"
 import {
   formatCreatedAt,
   getMilestonesForTrack,
@@ -74,9 +73,8 @@ export function ReleaseTracksPage() {
 
   return (
     <div className="release-tracks-page">
-      <MilestoneMockBanner />
+      <Table rowKey="id" size="small" pagination={false} columns={columns} dataSource={tracks} />
       <div className="release-tracks-page__toolbar">
-        <Text type="secondary">Named lines of milestones in this group.</Text>
         <div className="release-tracks-page__actions">
           <Button
             type="primary"
@@ -87,7 +85,6 @@ export function ReleaseTracksPage() {
           </Button>
         </div>
       </div>
-      <Table rowKey="id" size="small" pagination={false} columns={columns} dataSource={tracks} />
     </div>
   )
 }

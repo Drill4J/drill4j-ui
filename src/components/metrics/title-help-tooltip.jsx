@@ -36,6 +36,7 @@ const OVERLAY_STYLE = {
  *   ariaLabel?: string,
  *   className?: string,
  *   placement?: import("antd").TooltipProps["placement"],
+ *   children?: import("react").ReactElement,
  * }} props
  */
 export function TitleHelpTooltip({
@@ -43,6 +44,7 @@ export function TitleHelpTooltip({
   ariaLabel,
   className,
   placement = "bottomLeft",
+  children,
 }) {
   const triggerClassName = ["title-help-tooltip__trigger", className]
     .filter(Boolean)
@@ -60,9 +62,11 @@ export function TitleHelpTooltip({
       overlayClassName="title-help-tooltip-overlay"
       overlayStyle={OVERLAY_STYLE}
     >
-      <span className={triggerClassName} aria-label={ariaLabel}>
-        <InfoCircleOutlined className="title-help-tooltip__icon" aria-hidden />
-      </span>
+      {children ?? (
+        <span className={triggerClassName} aria-label={ariaLabel}>
+          <InfoCircleOutlined className="title-help-tooltip__icon" aria-hidden />
+        </span>
+      )}
     </Tooltip>
   )
 }

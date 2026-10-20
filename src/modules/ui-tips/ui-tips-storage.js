@@ -37,6 +37,12 @@ export const UI_TIPS = {
   buildComparison: {
     key: "uiTips.buildComparison.dismissed",
   },
+  buildComparisonChanges: {
+    key: "uiTips.buildComparisonChanges.dismissed",
+  },
+  buildComparisonImpactedTests: {
+    key: "uiTips.buildComparisonImpactedTests.dismissed",
+  },
   buildCoverage: {
     key: "uiTips.buildCoverage.dismissed",
   },
@@ -60,6 +66,9 @@ export const UI_TIPS = {
   },
   myApiKeys: {
     key: "uiTips.myApiKeys.dismissed",
+  },
+  dataCollectionSettings: {
+    key: "uiTips.dataCollectionSettings.dismissed",
   },
   dataManagement: {
     key: "uiTips.dataManagement.dismissed",

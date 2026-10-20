@@ -18,33 +18,82 @@ import { message, Tabs } from "antd"
 import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom"
 import { BaselineBuildPickerDialog } from "../../../../components/metrics/baseline-build-select"
 import { BuildCoverageFiltersBar } from "../../../../components/metrics/build-coverage-filters-bar"
-import { BuildIdentitySummary } from "../../../../components/metrics/build-identity-summary"
 import { TestSessionsFiltersBar } from "../../../../components/metrics/test-sessions-filters-bar"
 import * as API from "../../../../modules/metrics/api-metrics"
 import { useBuildDetailSearchParams } from "./use-build-detail-search-params"
 import { useTestSessionsSearchParams } from "./use-test-sessions-search-params"
 import { clearTestSessionsQueryParams } from "../../../../modules/metrics/query-params"
-import { clearComparisonQueryParams } from "./use-comparison-search-params"
-import { BuildComparisonTipBanner } from "./build-comparison-tip-banner"
 import { BuildCoverageTipBanner } from "./build-coverage-tip-banner"
+import {
+  BuildChangesTipBanner,
+  BuildImpactedTestsTipBanner,
+} from "./build-comparison-tip-banner"
 import { BuildTestsTipBanner } from "./build-tests-tip-banner"
+import { AppQualityGateHeader } from "./app-quality-gate-header"
+import { useBuildQualityReport } from "./build-report-header"
 import "./build-detail-layout.css"
 
 const TABS_WITH_SESSION_FILTERS = new Set(["tests"])
+const TABS_WITH_COVERAGE_FILTERS = new Set(["code", "changes", "impacted-tests"])
+const IMPACT_TABS = new Set(["changes", "impacted-tests"])
 
-const TAB_ITEMS = [
-  { key: "coverage", label: "Coverage", path: "" },
+const REPORT_TABS = [
+  { key: "quality-gates", label: "Build Quality Report", path: "" },
+  { key: "code", label: "Code Coverage", path: "coverage" },
   { key: "tests", label: "Tests", path: "tests" },
-  { key: "comparison", label: "Comparison", path: "comparison" },
+  { key: "changes", label: "Impacted Methods", path: "changes" },
+  { key: "impacted-tests", label: "Impacted Tests", path: "impacted-tests" },
 ]
 
+const COVERAGE_SCOPE_KEYS = [
+  "packageName",
+  "className",
+  "methodId",
+  "sortBy",
+  "sortOrder",
+  "methodsSortBy",
+  "methodsSortOrder",
+]
+
+const IMPACT_SCOPE_KEYS = [
+  "section",
+  "methodSignature",
+  "methodId",
+  "testDefinitionId",
+  "hasImpactedTests",
+  "sortBy",
+  "sortOrder",
+  "changeTypes",
+  "page",
+  "pageSize",
+]
+
+function applyTabQueryCleanup(params, fromKey, toKey) {
+  if (fromKey === "code" && toKey !== "code") {
+    COVERAGE_SCOPE_KEYS.forEach((key) => params.delete(key))
+  }
+  if (IMPACT_TABS.has(fromKey) && !IMPACT_TABS.has(toKey)) {
+    IMPACT_SCOPE_KEYS.forEach((key) => params.delete(key))
+  }
+  if (fromKey === "tests" && toKey !== "tests") {
+    clearTestSessionsQueryParams(params)
+  }
+}
+
 /** Segment-based so percent-encoded build ids still resolve. */
-function resolveActiveTab(pathname) {
+function resolveLeafTab(pathname, search) {
   const segments = pathname.split("/").filter(Boolean)
   const buildsIndex = segments.lastIndexOf("builds")
   const suffix =
     buildsIndex === -1 ? "" : segments.slice(buildsIndex + 2).join("/")
-  return TAB_ITEMS.find((tab) => tab.path === suffix)?.key ?? "coverage"
+  if (suffix === "impact" || suffix === "comparison") {
+    const section = new URLSearchParams(search).get("section")
+    return section === "impacted-tests" ? "impacted-tests" : "changes"
+  }
+  if (suffix === "quality-gates") {
+    return "quality-gates"
+  }
+  return REPORT_TABS.find((tab) => tab.path === suffix)?.key ?? "quality-gates"
 }
 
 export const BuildDetailLayout = () => {
@@ -74,7 +123,6 @@ export const BuildDetailLayout = () => {
     className,
     updateQueryParams,
     clearCoverageFilters,
-    clearCoverageScope,
   } = useBuildDetailSearchParams()
   const {
     testTaskIds,
@@ -85,9 +133,10 @@ export const BuildDetailLayout = () => {
     clearFilters: clearSessionFilters,
   } = useTestSessionsSearchParams()
 
-  const activeKey = resolveActiveTab(location.pathname)
-  const isComparisonTab = activeKey === "comparison"
-  const isCoverageTab = activeKey === "coverage"
+  const activeKey = resolveLeafTab(location.pathname, location.search)
+  const isCodeTab = activeKey === "code"
+  const isChangesTab = activeKey === "changes"
+  const isImpactedTestsTab = activeKey === "impacted-tests"
   const isTestsTab = activeKey === "tests"
 
   useEffect(() => {
@@ -165,17 +214,7 @@ export const BuildDetailLayout = () => {
   }, [loadSimilarBuilds])
 
   useEffect(() => {
-    if (!isComparisonTab) {
-      return
-    }
-    if (baselineBuildId) {
-      return
-    }
-    handleOpenPicker()
-  }, [isComparisonTab, baselineBuildId, handleOpenPicker])
-
-  useEffect(() => {
-    if (!isComparisonTab || !baselineBuildId) {
+    if (!baselineBuildId) {
       setBaselineBuild(undefined)
       return undefined
     }
@@ -204,19 +243,35 @@ export const BuildDetailLayout = () => {
     return () => {
       cancelled = true
     }
-  }, [isComparisonTab, baselineBuildId])
+  }, [baselineBuildId])
 
   useEffect(() => {
-    if (isComparisonTab && baselineBuildId && similarBuilds.length === 0) {
+    if (baselineBuildId && similarBuilds.length === 0) {
       loadSimilarBuilds()
     }
-  }, [isComparisonTab, baselineBuildId, similarBuilds.length, loadSimilarBuilds])
+  }, [baselineBuildId, similarBuilds.length, loadSimilarBuilds])
 
   useEffect(() => {
-    if (activeKey !== "coverage" && (packageName || className)) {
-      clearCoverageScope()
+    if (activeKey === "code" || (!packageName && !className)) {
+      return
     }
-  }, [activeKey, packageName, className, clearCoverageScope])
+    const params = new URLSearchParams(location.search)
+    let changed = false
+    COVERAGE_SCOPE_KEYS.forEach((key) => {
+      if (params.has(key)) {
+        params.delete(key)
+        changed = true
+      }
+    })
+    if (!changed) {
+      return
+    }
+    const search = params.toString()
+    navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : "" },
+      { replace: true }
+    )
+  }, [activeKey, packageName, className, location.pathname, location.search, navigate])
 
   const selectedBaselineBuild = useMemo(() => {
     const fromSimilar = similarBuilds.find((item) => item.buildId === baselineBuildId)
@@ -230,79 +285,91 @@ export const BuildDetailLayout = () => {
     return fromSimilar ?? baselineBuild
   }, [similarBuilds, baselineBuildId, baselineBuild])
 
-  const handleTabChange = (key) => {
-    const tab = TAB_ITEMS.find((item) => item.key === key)
-    if (!tab || tab.disabled) {
-      return
-    }
-    const target = tab.path ? `${buildBasePath}/${tab.path}` : buildBasePath
-    const params = new URLSearchParams(location.search)
-    if (key !== "coverage") {
-      params.delete("packageName")
-      params.delete("className")
-    }
-    if (key !== "tests") {
-      clearTestSessionsQueryParams(params)
-    }
-    if (key !== "comparison") {
-      clearComparisonQueryParams(params)
-    }
-    const search = params.toString()
-    navigate({ pathname: target, search: search ? `?${search}` : "" })
-  }
+  const navigateToTab = useCallback(
+    (key, { focus, section } = {}) => {
+      const tab = REPORT_TABS.find((item) => item.key === key)
+      if (!tab || tab.disabled) {
+        return
+      }
+      const target = tab.path ? `${buildBasePath}/${tab.path}` : buildBasePath
+      const params = new URLSearchParams(location.search)
+      applyTabQueryCleanup(params, activeKey, key)
+      if (key === "changes" || key === "impacted-tests") {
+        params.set("section", section || key)
+      }
+      const search = params.toString()
+      navigate(
+        { pathname: target, search: search ? `?${search}` : "" },
+        focus ? { state: { focus, focusNonce: Date.now() } } : undefined
+      )
+      if (IMPACT_TABS.has(key) && !baselineBuildId) {
+        handleOpenPicker()
+      }
+    },
+    [activeKey, baselineBuildId, buildBasePath, handleOpenPicker, location.search, navigate]
+  )
+
+  const openSection = useCallback(
+    (target) => {
+      navigateToTab(target.tab, { focus: target.focus, section: target.section })
+    },
+    [navigateToTab]
+  )
 
   const exclusionsHref = `/metrics/${groupId}/apps/${encodeURIComponent(appId)}/method-ignore-rules?buildId=${encodeURIComponent(buildId)}`
 
-  const showCoverageFilters = activeKey === "coverage" || activeKey === "comparison"
-  const coverageFilterHints = isComparisonTab
-    ? {
-        branches: "Applies to changed-coverage overview charts and the Changes table.",
-        envIds: "Applies to changed-coverage overview charts and the Changes table.",
-        testProjectIds: "Applies to changed-coverage overview charts and the Changes table.",
-        testResults: "Applies to changed-coverage overview charts and the Changes table.",
+  const qualityReport = useBuildQualityReport({
+    build,
+    baselineBuild: selectedBaselineBuild,
+    onOpenBaselinePicker: handleOpenPicker,
+    onOpenSection: openSection,
+    testRunCount: sessionStats?.testRunCount,
+    passedTestRunCount: sessionStats?.passedTestRunCount,
+    failedTestRunCount: sessionStats?.failedTestRunCount,
+    statsLoading,
+    exclusionsHref,
+  })
+
+  const coverageScopeHint = baselineBuildId
+    ? "Applies to coverage, change coverage, and the changes table."
+    : undefined
+
+  const coverageFiltersBar = (
+    <BuildCoverageFiltersBar
+      groupId={groupId}
+      appId={appId}
+      buildId={buildId}
+      branches={branches}
+      envIds={envIds}
+      testResults={testResults}
+      testProjectIds={testProjectIds}
+      includeOtherBuilds={includeOtherBuilds}
+      scopeHint={coverageScopeHint}
+      onBranchesChange={(value) => updateQueryParams({ branches: value })}
+      onEnvIdsChange={(value) => updateQueryParams({ envIds: value })}
+      onTestResultsChange={(value) => updateQueryParams({ testResults: value })}
+      onTestProjectIdsChange={(value) => updateQueryParams({ testProjectIds: value })}
+      onIncludeOtherBuildsChange={(value) =>
+        updateQueryParams({ includeOtherBuilds: value })
       }
-    : undefined
-  const coverageScopeHint = isComparisonTab
-    ? "Applies to changed-coverage charts and the Changes table."
-    : undefined
+      onClear={clearCoverageFilters}
+    />
+  )
 
   return (
     <div className="build-detail-layout">
-      {isCoverageTab ? <BuildCoverageTipBanner /> : null}
-      {isTestsTab ? <BuildTestsTipBanner /> : null}
-      {isComparisonTab ? <BuildComparisonTipBanner /> : null}
+      <AppQualityGateHeader {...qualityReport} mode="summary" />
       <Tabs
         className="build-detail-layout__tabs"
         activeKey={activeKey}
-        items={TAB_ITEMS.map(({ key, label, disabled }) => ({
-          key,
-          label,
-          disabled,
-        }))}
-        onChange={handleTabChange}
+        items={REPORT_TABS.map(({ key, label }) => ({ key, label }))}
+        onChange={navigateToTab}
       />
-      {showCoverageFilters ? (
-        <BuildCoverageFiltersBar
-          groupId={groupId}
-          appId={appId}
-          buildId={buildId}
-          branches={branches}
-          envIds={envIds}
-          testResults={testResults}
-          testProjectIds={testProjectIds}
-          includeOtherBuilds={includeOtherBuilds}
-          scopeHint={coverageScopeHint}
-          filterHints={coverageFilterHints}
-          onBranchesChange={(value) => updateQueryParams({ branches: value })}
-          onEnvIdsChange={(value) => updateQueryParams({ envIds: value })}
-          onTestResultsChange={(value) => updateQueryParams({ testResults: value })}
-          onTestProjectIdsChange={(value) => updateQueryParams({ testProjectIds: value })}
-          onIncludeOtherBuildsChange={(value) =>
-            updateQueryParams({ includeOtherBuilds: value })
-          }
-          onClear={clearCoverageFilters}
-        />
-      ) : null}
+      {isCodeTab ? <BuildCoverageTipBanner /> : null}
+      {isChangesTab ? <BuildChangesTipBanner /> : null}
+      {isImpactedTestsTab ? <BuildImpactedTestsTipBanner /> : null}
+      {isTestsTab ? <BuildTestsTipBanner /> : null}
+      {TABS_WITH_COVERAGE_FILTERS.has(activeKey) ? coverageFiltersBar : null}
       {TABS_WITH_SESSION_FILTERS.has(activeKey) ? (
         <TestSessionsFiltersBar
           groupId={groupId}
@@ -320,38 +387,33 @@ export const BuildDetailLayout = () => {
           onClear={clearSessionFilters}
         />
       ) : null}
-      <BuildIdentitySummary
-        build={build}
-        sessionCount={sessionStats?.sessionCount}
-        testRunCount={sessionStats?.testRunCount}
-        testsHref={`${buildBasePath}/tests`}
-        exclusionsHref={exclusionsHref}
-        loading={loading}
-        statsLoading={statsLoading}
-        compareMode={isComparisonTab}
-        baselineBuild={selectedBaselineBuild}
-        baselineBuildId={baselineBuildId}
-        baselineLoading={Boolean(baselineBuildId) && (baselineLoading || !selectedBaselineBuild?.buildVersion)}
-        onBaselineSelect={handleOpenPicker}
-      />
       <Outlet
         context={{
           build,
           buildLoading: loading,
           baselineBuild: selectedBaselineBuild,
           baselineLoading,
+          onOpenBaselinePicker: handleOpenPicker,
+          sessionCount: sessionStats?.sessionCount,
+          passedSessionCount: sessionStats?.passedSessionCount,
+          failedSessionCount: sessionStats?.failedSessionCount,
+          testRunCount: sessionStats?.testRunCount,
+          passedTestRunCount: sessionStats?.passedTestRunCount,
+          failedTestRunCount: sessionStats?.failedTestRunCount,
+          statsLoading,
+          exclusionsHref,
+          qualityReport,
         }}
       />
-      {isComparisonTab ? (
-        <BaselineBuildPickerDialog
-          open={pickerOpen}
-          onClose={() => setPickerOpen(false)}
-          builds={similarBuilds}
-          selectedBuildId={baselineBuildId}
-          loading={similarLoading}
-          onSelect={(value) => updateQueryParams({ baselineBuildId: value })}
-        />
-      ) : null}
+      <BaselineBuildPickerDialog
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        builds={similarBuilds}
+        selectedBuildId={baselineBuildId}
+        loading={similarLoading}
+        onSelect={(value) => updateQueryParams({ baselineBuildId: value })}
+        onClear={() => updateQueryParams({ baselineBuildId: undefined })}
+      />
     </div>
   )
 }

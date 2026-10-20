@@ -1,0 +1,62 @@
+.test-projects-sessions-table .ant-table {
+  table-layout: fixed;
+}
+
+.test-projects-sessions-table .ant-table-cell {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.test-project-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.test-project-expand-icon {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--d4j-muted, #5a7186);
+}
+
+.test-project-type-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(12, 36, 56, 0.06);
+  color: var(--d4j-ink-soft, #16324a);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.test-projects-sessions-table .ant-table-expanded-row > td,
+.test-projects-sessions-table .ant-table-expanded-row:hover > td {
+  background: transparent !important;
+}
+
+.test-projects-sessions-panel {
+  padding: 4px 0;
+}
+
+.test-projects-sessions-panel__header {
+  margin-bottom: 8px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-family: var(--d4j-display, "Space Grotesk", sans-serif);
+  color: var(--d4j-muted, #5a7186);
+}
+
+/*
+ * Ant Design nest-table styles add ~40px margin-inline-start when a nested
+ * `.ant-table-wrapper:only-child` sits under a tbody. Cancel only that.
+ */
+.test-projects-sessions-panel .ant-table-wrapper:only-child .ant-table,
+.test-projects-sessions-panel .ant-table-wrapper .ant-table {
+  margin-block: 0 !important;
+  margin-inline-start: 0 !important;
+  margin-inline-end: 0 !important;
+}

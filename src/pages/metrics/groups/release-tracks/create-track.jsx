@@ -15,7 +15,6 @@
  */
 import { Button, Form, Input, Space, Typography, message } from "antd"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { MilestoneMockBanner } from "./mock-banner"
 import { addMockTrack, listTracks, releaseTrackPath, releaseTracksPath } from "./mock-data"
 import "./release-tracks.css"
 
@@ -39,7 +38,6 @@ export function CreateTrackPage() {
 
   return (
     <div className="release-tracks-create">
-      <MilestoneMockBanner />
       <div>
         <Title level={3} className="release-tracks-create__title">
           New track

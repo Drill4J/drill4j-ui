@@ -370,6 +370,29 @@ export async function getBuildChangesSummary(buildId, baselineBuildId) {
 }
 
 /**
+ * Impacted-test totals for a build compared with a baseline.
+ * `metrics` includes impacted_tests, passed_impacted_tests, and failed_impacted_tests.
+ * @param {{
+ *   groupId: string,
+ *   appId: string,
+ *   buildVersion?: string,
+ *   baselineBuildVersion?: string,
+ * }} params
+ */
+export async function getBuildDiffReport(params) {
+  const { groupId, appId, buildVersion, baselineBuildVersion } = params
+  const key = `build-diff-report:${groupId}:${appId}:${buildVersion}:${baselineBuildVersion}`
+  return dedupedRequest(key, async () => {
+    const response = await runCatching(
+      axios.get("/metrics/build-diff-report", {
+        params: { groupId, appId, buildVersion, baselineBuildVersion },
+      })
+    )
+    return response.data.data
+  })
+}
+
+/**
  * @param {string} buildId
  */
 export async function getSimilarBuilds(buildId) {
@@ -1025,6 +1048,7 @@ function impactedTestsScopeKey(body) {
     body.testTag || "",
     body.testTaskId || "",
     body.testProjectId || "",
+    body.testOutcome || "",
     (body.coverageBranches || []).join(","),
     (body.coverageAppEnvIds || []).join(","),
     body.sortBy || "",
@@ -1134,19 +1158,52 @@ function coverageFilterKey(buildId, filters = {}) {
 
 /**
  * @param {string} buildId
+ * @param {string} baselineBuildId
  * @param {{
  *   envIds?: string[],
  *   branches?: string[],
  *   testResults?: string[],
  *   testProjectIds?: string[],
- *   packageNamePattern?: string,
- *   classNamePattern?: string,
- *   rootId?: string,
- *   testSessionId?: string,
- *   testDefinitionId?: string,
  *   includeOtherBuilds?: boolean,
  * }} [filters]
  */
+export async function getChangesCoverageTreemap(buildId, baselineBuildId, filters = {}) {
+  const {
+    envIds,
+    branches,
+    testResults,
+    testProjectIds,
+    includeOtherBuilds,
+  } = filters
+  const key = [
+    "changes-coverage-treemap",
+    buildId,
+    baselineBuildId,
+    envIds?.join(","),
+    branches?.join(","),
+    testResults?.join(","),
+    testProjectIds?.join(","),
+    includeOtherBuilds,
+  ].join(":")
+  return dedupedRequest(key, async () => {
+    const response = await runCatching(
+      axios.get("/metrics/changes-coverage-treemap", {
+        params: serializeListQueryParams({
+          buildId,
+          baselineBuildId,
+          envIds,
+          branches,
+          testResults,
+          testProjectIds,
+          includeOtherBuilds,
+        }),
+        paramsSerializer: axiosListParamsSerializer,
+      })
+    )
+    return response.data.data
+  })
+}
+
 export async function getCoverageTreemap(buildId, filters = {}) {
   const {
     envIds,

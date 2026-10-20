@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { message } from "antd"
 import { TestSessionsTable } from "./test-sessions-table"
+import { BuildTabSkeleton } from "./build-tab-skeleton"
 import useAuth from "../../modules/auth/hooks/use-auth-hook"
 import * as DataManagementAPI from "../../modules/data-management/api-data-management"
 import * as API from "../../modules/metrics/api-metrics"
@@ -28,9 +29,10 @@ import { useTestSessionsSearchParams } from "../../pages/metrics/groups/build-de
  *   groupId: string,
  *   buildId?: string,
  *   onRowClick: (session: object) => void,
+ *   tallSkeleton?: boolean,
  * }} props
  */
-export function TestSessionsListView({ groupId, buildId, onRowClick }) {
+export function TestSessionsListView({ groupId, buildId, onRowClick, tallSkeleton = false }) {
   const { isAdmin } = useAuth()
   const {
     page,
@@ -47,7 +49,7 @@ export function TestSessionsListView({ groupId, buildId, onRowClick }) {
 
   const [sessions, setSessions] = useState([])
   const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(tallSkeleton)
   const [deletingSessionId, setDeletingSessionId] = useState()
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -151,6 +153,9 @@ export function TestSessionsListView({ groupId, buildId, onRowClick }) {
   }
 
   return (
+    tallSkeleton && loading && sessions.length === 0 ? (
+      <BuildTabSkeleton />
+    ) : (
     <TestSessionsTable
       sessions={sessions}
       loading={loading}
@@ -164,5 +169,6 @@ export function TestSessionsListView({ groupId, buildId, onRowClick }) {
       deletingSessionId={deletingSessionId}
       onDelete={handleDeleteSession}
     />
+    )
   )
 }
