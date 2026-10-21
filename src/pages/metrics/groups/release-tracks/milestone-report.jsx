@@ -18,9 +18,14 @@ import { Typography } from "antd"
 import { useOutletContext } from "react-router-dom"
 import { AppsReportTable } from "./apps-report-table"
 import {
+  AppsCoverageTreemap,
+  buildGateSummary,
+} from "./milestone-overview"
+import {
   changeCoverageRatio,
   coverageRatio,
 } from "./quality-gate"
+import { TestTypeOverlapChart } from "./test-type-overlap-chart"
 import { TestsReportTable } from "./tests-report-table"
 import "./release-tracks.css"
 
@@ -107,6 +112,7 @@ export function MilestoneApplicationsPage() {
         ) : null}
 
         <AppsReportTable
+          key={serviceFilter ?? "all"}
           apps={visibleAppTiles}
           testProjects={testProjectTiles}
           showChangeCoverage={hasImpact}
@@ -157,11 +163,132 @@ export function MilestoneTestsPage() {
         ) : null}
 
         {testProjectTiles.length ? (
-          <TestsReportTable projects={visibleTestProjectTiles} showImpact={hasImpact} />
+          <TestsReportTable
+            key={testFilter ?? "all"}
+            projects={visibleTestProjectTiles}
+            showImpact={hasImpact}
+          />
         ) : (
           <Text type="secondary">
             No in-track comparison yet. Impact appears automatically when the next milestone is created on this track.
           </Text>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function MilestoneChartsPage() {
+  const {
+    milestone,
+    appTiles,
+    testProjectTiles,
+    testProjects,
+    hasImpact,
+    qualityGate,
+    onAppSelect,
+  } = useMilestoneContext()
+
+  const coverageByTestType = milestone?.coverageByTestType ?? []
+  const milestoneCoverage = milestone?.coverage
+  const summary = buildGateSummary(
+    appTiles,
+    testProjects,
+    milestoneCoverage,
+    milestone?.impact
+  )
+  const showOverlap = coverageByTestType.length > 0
+  const showTreemap = appTiles.length > 0
+
+  return (
+    <div className="release-tracks-report">
+      <div className="milestone-overview__columns milestone-overview__columns--split milestone-charts">
+        <section className="milestone-overview__section milestone-charts__section">
+          <h3 className="milestone-overview__section-title">
+            <span>Overall Testing</span>
+          </h3>
+          <div className="milestone-charts__stack">
+            {showOverlap ? (
+              <div className="milestone-charts__block">
+                <span className="milestone-charts__block-title">Coverage by test type</span>
+                <div className="milestone-overview__chart">
+                  <TestTypeOverlapChart
+                    coverageByTestType={coverageByTestType}
+                    milestoneCoverage={milestoneCoverage}
+                    title=""
+                  />
+                </div>
+              </div>
+            ) : null}
+            {showTreemap ? (
+              <div className="milestone-charts__block">
+                <span className="milestone-charts__block-title">Coverage by app size</span>
+                <AppsCoverageTreemap
+                  apps={appTiles}
+                  coverageMode="overall"
+                  testProjects={testProjectTiles}
+                  showChangeCoverage={hasImpact}
+                  qualityGate={qualityGate}
+                  caption="Tile size reflects application codebase size. Color represents coverage"
+                  onAppSelect={onAppSelect}
+                />
+              </div>
+            ) : null}
+            {!showOverlap && !showTreemap ? (
+              <Text type="secondary">No coverage charts for this milestone yet.</Text>
+            ) : null}
+          </div>
+        </section>
+
+        {hasImpact ? (
+          <section className="milestone-overview__section milestone-charts__section">
+            <h3 className="milestone-overview__section-title">
+              <span>Impact Testing</span>
+            </h3>
+            <div className="milestone-charts__stack">
+              {showOverlap ? (
+                <div className="milestone-charts__block">
+                  <span className="milestone-charts__block-title">Coverage by test type</span>
+                  <div className="milestone-overview__chart">
+                    <TestTypeOverlapChart
+                      title=""
+                      coverageByTestType={coverageByTestType}
+                      milestoneCoverage={{
+                        probesCovered: summary.changeCovered,
+                        probesTotal: summary.changeTotal,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+              {showTreemap ? (
+                <div className="milestone-charts__block">
+                  <span className="milestone-charts__block-title">Coverage by app size</span>
+                  <AppsCoverageTreemap
+                    apps={appTiles}
+                    coverageMode="change"
+                    testProjects={testProjectTiles}
+                    showChangeCoverage
+                    qualityGate={qualityGate}
+                    caption="Tile size reflects changed code volume. Color represents change coverage"
+                    onAppSelect={onAppSelect}
+                  />
+                </div>
+              ) : null}
+              {!showOverlap && !showTreemap ? (
+                <Text type="secondary">No impact charts for this milestone yet.</Text>
+              ) : null}
+            </div>
+          </section>
+        ) : (
+          <section className="milestone-overview__section milestone-overview__section--empty milestone-charts__section">
+            <h3 className="milestone-overview__section-title">
+              <span>Impact Testing</span>
+            </h3>
+            <Text type="secondary">
+              Select a baseline in Impact Testing above to see change-coverage charts.
+            </Text>
+          </section>
         )}
       </div>
     </div>

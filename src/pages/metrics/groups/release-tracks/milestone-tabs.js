@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 export const MILESTONE_TABS = [
-  { key: "applications", label: "Applications", path: "" },
-  { key: "tests", label: "Tests", path: "tests" },
+  { key: "applications", label: "Applications View", path: "" },
+  { key: "tests", label: "Test Projects View", path: "tests" },
+  { key: "charts", label: "Charts", path: "charts" },
 ]
 
 /** Segment-based so percent-encoded milestone ids still resolve. */

@@ -174,7 +174,6 @@ export function MilestoneDetailLayout() {
         previousVersion={baseline?.version}
         apps={appTiles}
         testProjects={testProjects}
-        coverageByTestType={milestone.coverageByTestType}
         milestoneCoverage={milestone.coverage}
         impact={milestone.impact}
         showChangeCoverage={hasImpact}
@@ -194,8 +193,6 @@ export function MilestoneDetailLayout() {
         previousVersion={baseline?.version}
         apps={appTiles}
         testProjects={testProjects}
-        testProjectRows={testProjectTiles}
-        coverageByTestType={milestone.coverageByTestType}
         milestoneCoverage={milestone.coverage}
         impact={milestone.impact}
         showChangeCoverage={hasImpact}
@@ -210,7 +207,6 @@ export function MilestoneDetailLayout() {
         appQualityGates={appQualityGates}
         testFilter={testFilter}
         onTestFilterChange={handleTestFilterChange}
-        onAppSelect={handleAppSelect}
       />
       <Tabs
         className="build-detail-layout__tabs"

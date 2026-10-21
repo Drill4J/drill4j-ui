@@ -10,8 +10,17 @@
   margin: 0;
 }
 
+.group-metrics-layout__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin: 0 0 8px;
+}
+
 .group-metrics-layout__title {
-  margin: 0 0 8px !important;
+  margin: 0 !important;
 }
 
 .group-metrics-layout__tabs.ant-tabs {

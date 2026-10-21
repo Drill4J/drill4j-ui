@@ -720,7 +720,12 @@ export function AppsReportTable({
       className="release-tracks-apps-table"
       rowKey="appId"
       size="small"
-      pagination={false}
+      pagination={{
+        pageSize: 20,
+        showSizeChanger: true,
+        pageSizeOptions: ["10", "20", "50", "100"],
+        showTotal: (total) => `${total} total`,
+      }}
       sticky
       scroll={{ x: "max-content" }}
       columns={columns}

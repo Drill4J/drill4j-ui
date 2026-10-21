@@ -17,16 +17,16 @@ import { FilterOutlined } from "@ant-design/icons"
 import { UiTipBanner } from "../../../../components/ui-tips/ui-tip-banner"
 
 /**
- * Tip for the group data collection settings page.
+ * Tip for the group Smart Coverage Setting page.
  */
 export function DataCollectionSettingsTipBanner() {
   return (
     <UiTipBanner
       tipId="dataCollectionSettings"
-      title="Data Collection Settings"
+      title="Smart Coverage Setting"
       description="Configure how Smart Coverage aggregates test data across the whole group — branches, environments, and test statuses that count toward coverage."
       icon={<FilterOutlined />}
-      dismissAriaLabel="Dismiss data collection settings tip"
+      dismissAriaLabel="Dismiss Smart Coverage Setting tip"
       style={{ marginTop: 0, marginBottom: 0 }}
     />
   )

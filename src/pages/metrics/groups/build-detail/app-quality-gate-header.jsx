@@ -469,22 +469,21 @@ export function AppQualityGateHeader({
               <span className="app-qg-chip__name">Overall Testing</span>
               <GateStatus status={coverageStatus} />
             </button>
-            <button
-              type="button"
-              className={`app-qg-chip app-qg-chip--${impactChipStatus}`}
-              onClick={() => {
-                openSection({
-                  tab: "quality-gates",
-                  focus: hasBaseline ? "impact-testing" : undefined,
-                })
-                if (!hasBaseline) {
-                  onChangeBaseline?.()
-                }
-              }}
-            >
-              <span className="app-qg-chip__name">Impact Testing</span>
-              <GateStatus status={impactChipStatus} />
-            </button>
+            {hasBaseline ? (
+              <div className={`app-qg-chip app-qg-chip--${impactChipStatus}`}>
+                <span className="app-qg-chip__name">Impact Testing</span>
+                <GateStatus status={impactChipStatus} />
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={`app-qg-chip app-qg-chip--${impactChipStatus}`}
+                onClick={() => onChangeBaseline?.()}
+              >
+                <span className="app-qg-chip__name">Impact Testing</span>
+                <GateStatus status={impactChipStatus} />
+              </button>
+            )}
           </div>
         </header>
       </div>

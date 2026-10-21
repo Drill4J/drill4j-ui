@@ -48,6 +48,9 @@ import { SiderMenu } from "./components/sider-menu"
 import { Drill4jLogo } from "./components/drill4j-logo"
 import { MetricsLayout } from "./pages/metrics/metrics-layout"
 import { metricsRoutes } from "./pages/metrics/metrics-routes"
+import { GroupSettingsLayout } from "./pages/group-settings/group-settings-layout"
+import { DataCollectionSettingsPage } from "./pages/metrics/groups/data-collection-settings"
+import { DataManagementPage } from "./pages/metrics/groups/data-management"
 import { CoverageTreemapPage } from "./pages/iframes/coverage-treemap"
 import { ChangesCoverageTreemapPage } from "./pages/iframes/changes-coverage-treemap"
 import { TreemapCanvasDevPage } from "./pages/iframes/treemap-canvas-dev"
@@ -236,6 +239,28 @@ const AppContent = ({location}) => {
               </Route>
               <Route path="/metrics" element={<PrivateRoute roles={userRoles} />}>
                 <Route element={<MetricsLayout />}>{metricsRoutes}</Route>
+              </Route>
+              <Route
+                path="/group-settings"
+                element={<PrivateRoute roles={userRoles} />}
+              >
+                <Route element={<GroupSettingsLayout />}>
+                  <Route index element={null} />
+                  <Route path=":groupId">
+                    <Route
+                      index
+                      element={<Navigate to="data-management" replace />}
+                    />
+                    <Route
+                      path="data-management"
+                      element={<DataManagementPage />}
+                    />
+                    <Route
+                      path="data-collection-settings"
+                      element={<DataCollectionSettingsPage />}
+                    />
+                  </Route>
+                </Route>
               </Route>
               <Route path="/not-found" element={<NotFoundPage />} />
               <Route path="*" element={<Navigate to="/not-found" replace />} />

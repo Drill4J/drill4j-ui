@@ -501,49 +501,37 @@
   letter-spacing: 0.08em;
 }
 
-.milestone-overview__viz {
+.milestone-charts {
+  margin-top: 4px;
+}
+
+.milestone-charts__section {
+  gap: 12px;
+}
+
+.milestone-charts__stack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 4px;
-  padding-top: 4px;
+  gap: 20px;
+  min-width: 0;
 }
 
-.milestone-overview__viz-tabs.ant-tabs {
-  margin: 0;
-  max-width: 100%;
+.milestone-charts__block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
-.milestone-overview__viz-tabs .ant-tabs-nav {
-  margin-bottom: 10px;
-}
-
-.milestone-overview__viz-tabs .ant-tabs-nav::before {
-  border-bottom-color: var(--d4j-line, #d3dee8);
-}
-
-.milestone-overview__viz-tabs .ant-tabs-tab {
-  padding: 4px 0;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+.milestone-charts__block-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--d4j-muted, #5a7186);
 }
 
-.milestone-overview__viz-tabs .ant-tabs-tab + .ant-tabs-tab {
-  margin-left: 16px;
-}
-
-.milestone-overview__viz-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
-  color: var(--d4j-ink, #0c2438);
-}
-
-.milestone-overview__viz-tabs .ant-tabs-ink-bar {
-  height: 2px;
-  background: var(--d4j-blue, #2f8eea);
-}
-
-.milestone-overview__section .milestone-overview__chart {
+.milestone-charts__section .milestone-overview__chart {
   border-top: 0;
   padding: 0;
 }

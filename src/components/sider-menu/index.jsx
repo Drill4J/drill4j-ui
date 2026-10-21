@@ -23,6 +23,7 @@ import {
   getMetricsOpenKeys,
   mergeMenuOpenKeys,
 } from "./metrics-menu"
+import { getGroupSettingsMenuItems, getGroupSettingsSelectedKeys } from "./group-settings-menu"
 import { getAccountMenuItems, getAccountOpenKeys } from "./account-menu"
 import { getAdminMenuItems, getAdminOpenKeys } from "./admin-menu"
 import useAuth from "../../modules/auth/hooks/use-auth-hook"
@@ -46,13 +47,16 @@ export function SiderMenu({ location }) {
     setIsSignOutInProgress(false)
   }, [])
 
-  const selectedKeys = useMemo(
-    () =>
-      location.pathname.startsWith("/metrics")
-        ? getMetricsSelectedKeys(location)
-        : [location.pathname],
-    [location.pathname]
-  )
+  const selectedKeys = useMemo(() => {
+    if (location.pathname.startsWith("/metrics")) {
+      return getMetricsSelectedKeys(location)
+    }
+    const groupSettingsKeys = getGroupSettingsSelectedKeys(location.pathname)
+    if (groupSettingsKeys.length) {
+      return groupSettingsKeys
+    }
+    return [location.pathname]
+  }, [location.pathname, location.search])
 
   const derivedOpenKeys = useMemo(
     () => [
@@ -74,6 +78,7 @@ export function SiderMenu({ location }) {
   const items = useMemo(
     () => [
       ...getMetricsMenuItems(location),
+      ...getGroupSettingsMenuItems(location),
       ...getAccountMenuItems(),
       ...getAdminMenuItems(isAdmin),
       {

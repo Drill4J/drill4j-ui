@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { useMemo, useRef, useState } from "react"
-import { Dropdown, Tabs, Typography } from "antd"
+import { Dropdown, Typography } from "antd"
 import { EditOutlined } from "@ant-design/icons"
 import { CoverageTreemapCanvas } from "../../../../components/charts/treemap-canvas"
 import { TREEMAP_NODE_TYPE } from "../../../../components/charts/treemap-canvas/node-scope"
@@ -29,7 +29,6 @@ import {
   changeCoverageRatio,
   evaluateQualityGate,
 } from "./quality-gate"
-import { TestTypeOverlapChart } from "./test-type-overlap-chart"
 
 const { Text } = Typography
 
@@ -87,7 +86,7 @@ function changeCoverageReading(app) {
   return { probesCount, coveredProbes }
 }
 
-function AppsCoverageTreemap({
+export function AppsCoverageTreemap({
   apps,
   coverageMode = "overall",
   testProjects,
@@ -131,54 +130,6 @@ function AppsCoverageTreemap({
             />
           ) : null
         }
-      />
-    </div>
-  )
-}
-
-function GateVizTabs({
-  chartLabel = "Coverage by test type",
-  showChart = false,
-  chart = null,
-  showTreemap = false,
-  treemap = null,
-}) {
-  const [activeKey, setActiveKey] = useState(showChart ? "byType" : "treemap")
-
-  if (!showChart && !showTreemap) {
-    return null
-  }
-
-  if (!showChart || !showTreemap) {
-    return (
-      <div className="milestone-overview__viz">
-        {showChart ? <div className="milestone-overview__chart">{chart}</div> : null}
-        {showTreemap ? treemap : null}
-      </div>
-    )
-  }
-
-  const key = activeKey === "treemap" ? "treemap" : "byType"
-
-  return (
-    <div className="milestone-overview__viz">
-      <Tabs
-        className="milestone-overview__viz-tabs"
-        size="small"
-        activeKey={key}
-        onChange={setActiveKey}
-        items={[
-          {
-            key: "byType",
-            label: chartLabel,
-            children: <div className="milestone-overview__chart">{chart}</div>,
-          },
-          {
-            key: "treemap",
-            label: "Coverage by app size",
-            children: treemap,
-          },
-        ]}
       />
     </div>
   )
@@ -464,18 +415,26 @@ function GateActions({ editing, label, onEdit, onApply, onCancel }) {
   )
 }
 
-function BaselineSelect({ version, baselineId, items, onChange, prompt = false }) {
+function BaselineSelect({
+  version,
+  baselineId,
+  items,
+  onChange,
+  prompt = false,
+  showVs = true,
+  compact = false,
+}) {
   const label = version || "Select a baseline"
+  const className = prompt
+    ? compact
+      ? "app-quality-gate-header__baseline-placeholder"
+      : "milestone-overview__baseline-prompt"
+    : compact
+      ? "app-quality-gate-header__baseline-id"
+      : "milestone-overview__baseline"
   const control = (
-    <button
-      type="button"
-      className={
-        prompt
-          ? "milestone-overview__baseline-prompt"
-          : "milestone-overview__baseline"
-      }
-    >
-      {prompt ? null : <span className="milestone-overview__vs-word">vs</span>}
+    <button type="button" className={className}>
+      {!prompt && showVs ? <span className="milestone-overview__vs-word">vs</span> : null}
       <span>{label}</span>
       <EditOutlined />
     </button>
@@ -561,8 +520,6 @@ function AppQualityGatesMetric({ passing, unset, total, active, onActivate, help
  *   previousVersion?: string,
  *   apps: object[],
  *   testProjects?: object[],
- *   testProjectRows?: object[],
- *   coverageByTestType?: object[],
  *   milestoneCoverage?: object,
  *   impact?: object,
  *   showChangeCoverage?: boolean,
@@ -581,7 +538,6 @@ function AppQualityGatesMetric({ passing, unset, total, active, onActivate, help
  *   testFilter?: "neverExecuted" | "failed" | null,
  *   onTestFilterChange?: (next: "neverExecuted" | "failed" | null) => void,
  *   onOpenSection?: (target: { tab?: string, focus?: string }) => void,
- *   onAppSelect?: (appId: string) => void,
  * }} props
  */
 export function MilestoneOverview({
@@ -590,8 +546,6 @@ export function MilestoneOverview({
   previousVersion,
   apps,
   testProjects = [],
-  testProjectRows = [],
-  coverageByTestType = [],
   milestoneCoverage,
   impact,
   showChangeCoverage = false,
@@ -610,7 +564,6 @@ export function MilestoneOverview({
   testFilter = null,
   onTestFilterChange,
   onOpenSection,
-  onAppSelect,
 }) {
   const [editingGate, setEditingGate] = useState(null)
   const [draftGate, setDraftGate] = useState(null)
@@ -667,10 +620,32 @@ export function MilestoneOverview({
     return (
       <div className="app-quality-gate-header app-quality-gate-header--summary">
         <header className="app-quality-gate-header__header">
-          <div className="app-quality-gate-header__identity">
+          <div className="app-quality-gate-header__compare-row">
             <div className="milestone-overview__title-block">
               <span className="milestone-overview__report-label">Milestone Quality Report</span>
-              <h2 className="milestone-overview__title">{version}</h2>
+              <div className="app-quality-gate-header__entity">
+                <h2 className="milestone-overview__title">{version}</h2>
+                <span className="app-quality-gate-header__vs" aria-hidden="true">vs</span>
+                {showChangeCoverage && previousVersion ? (
+                  <BaselineSelect
+                    version={previousVersion}
+                    baselineId={baselineId}
+                    items={baselineMenuItems}
+                    onChange={onChangeBaseline}
+                    showVs={false}
+                    compact
+                  />
+                ) : (
+                  <BaselineSelect
+                    prompt
+                    version="Select a baseline"
+                    baselineId={baselineId}
+                    items={baselineMenuItems}
+                    onChange={onChangeBaseline}
+                    compact
+                  />
+                )}
+              </div>
             </div>
           </div>
           <div className="app-quality-gate-header__chips">
@@ -805,29 +780,6 @@ export function MilestoneOverview({
             />
           ) : null}
         </div>
-        <GateVizTabs
-          chartLabel="Coverage by test type"
-          showChart={coverageByTestType.length > 0}
-          chart={
-            <TestTypeOverlapChart
-              coverageByTestType={coverageByTestType}
-              milestoneCoverage={milestoneCoverage}
-              title=""
-            />
-          }
-          showTreemap={apps.length > 0}
-          treemap={
-            <AppsCoverageTreemap
-              apps={apps}
-              coverageMode="overall"
-              testProjects={testProjectRows}
-              showChangeCoverage={showImpact}
-              qualityGate={activeGate}
-              caption="Tile size reflects application codebase size. Color represents coverage"
-              onAppSelect={onAppSelect}
-            />
-          }
-        />
       </section>
 
       {showImpact ? (
@@ -961,32 +913,6 @@ export function MilestoneOverview({
               />
             ) : null}
           </div>
-          <GateVizTabs
-            chartLabel="Coverage by test type"
-            showChart={coverageByTestType.length > 0}
-            chart={
-              <TestTypeOverlapChart
-                title=""
-                coverageByTestType={coverageByTestType}
-                milestoneCoverage={{
-                  probesCovered: summary.changeCovered,
-                  probesTotal: summary.changeTotal,
-                }}
-              />
-            }
-            showTreemap={apps.length > 0}
-            treemap={
-              <AppsCoverageTreemap
-                apps={apps}
-                coverageMode="change"
-                testProjects={testProjectRows}
-                showChangeCoverage
-                qualityGate={activeGate}
-                caption="Tile size reflects changed code volume. Color represents change coverage"
-                onAppSelect={onAppSelect}
-              />
-            }
-          />
         </section>
       ) : (
         <section className="milestone-overview__section milestone-overview__section--empty">

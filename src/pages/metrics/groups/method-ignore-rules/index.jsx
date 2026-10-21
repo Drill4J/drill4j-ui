@@ -65,7 +65,7 @@ const ExclusionRulesHelp = ({ groupId }) => (
     <p>
       Rule changes apply <b>to new builds only</b>. To apply rules to earlier
       builds, save the rule and then launch recalculation on the{" "}
-      <RouterLink to={`/metrics/${groupId}/data-management`}>
+      <RouterLink to={`/group-settings/${encodeURIComponent(groupId)}/data-management`}>
         Data Management
       </RouterLink>{" "}
       page.
@@ -509,7 +509,7 @@ export const MethodIgnoreRulesPage = () => {
               <>
                 Rule changes apply to new builds only. To apply rules to earlier
                 builds, save the rule and then launch recalculation on the{" "}
-                <RouterLink to={`/metrics/${groupId}/data-management`}>
+                <RouterLink to={`/group-settings/${encodeURIComponent(groupId)}/data-management`}>
                   Data Management
                 </RouterLink>{" "}
                 page.

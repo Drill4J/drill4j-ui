@@ -13,13 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { createRoutesFromElements, Navigate, Outlet, Route } from "react-router-dom"
+import { createRoutesFromElements, Navigate, Outlet, Route, useParams } from "react-router-dom"
 import { GroupMetricsLayout } from "./group-metrics-layout"
 import { GroupsPage } from "./groups"
 import { GroupAppsPage } from "./groups/group-apps"
-import { DataCollectionSettingsPage } from "./groups/data-collection-settings"
-import { DataManagementPage } from "./groups/data-management"
 import { AppDetailLayout } from "./groups/app-detail"
+import { groupSettingsPath } from "../group-settings/paths"
+
+/** Redirect former group-scoped settings paths to the top-level Group Settings area. */
+function RedirectToGroupSettings({ tabPath = "data-management" }) {
+  const { groupId } = useParams()
+  return <Navigate to={groupSettingsPath(groupId, tabPath)} replace />
+}
 import { AppHubRoute } from "./groups/app-hub"
 import { AppTrendsPage } from "./groups/app-trends"
 import { MethodIgnoreRulesPage } from "./groups/method-ignore-rules"
@@ -44,6 +49,7 @@ import { CreateMilestonePage } from "./groups/release-tracks/create-milestone"
 import { MilestoneDetailLayout } from "./groups/release-tracks/milestone-layout"
 import {
   MilestoneApplicationsPage,
+  MilestoneChartsPage,
   MilestoneTestsPage,
 } from "./groups/release-tracks/milestone-report"
 import { TrackPage } from "./groups/release-tracks/track-page"
@@ -68,14 +74,13 @@ export const metricsRoutes = (
       />
       <Route
         path="data-collection-settings"
-        handle={{ breadcrumb: "Data Collection Settings" }}
-        element={<DataCollectionSettingsPage />}
+        element={<RedirectToGroupSettings tabPath="data-collection-settings" />}
       />
       <Route
         path="data-management"
-        handle={{ breadcrumb: "Data Management" }}
-        element={<DataManagementPage />}
+        element={<RedirectToGroupSettings tabPath="data-management" />}
       />
+      <Route path="settings" element={<RedirectToGroupSettings />} />
       <Route path="apps/:appId" handle={{ breadcrumb: "appId" }} element={<Outlet />}>
         <Route element={<AppDetailLayout />}>
           <Route index element={<AppHubRoute />} />
@@ -142,6 +147,7 @@ export const metricsRoutes = (
               <Route index element={<MilestoneApplicationsPage />} />
               <Route path="applications" element={<Navigate to=".." replace />} />
               <Route path="tests" element={<MilestoneTestsPage />} />
+              <Route path="charts" element={<MilestoneChartsPage />} />
             </Route>
           </Route>
         </Route>

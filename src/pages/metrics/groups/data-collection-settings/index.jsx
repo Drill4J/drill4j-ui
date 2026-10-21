@@ -30,7 +30,7 @@ export function DataCollectionSettingsPage() {
 
   const onFinish = (values) => {
     saveGroupSmartCoverage(values.smartCoverage)
-    message.success("Data collection settings saved")
+    message.success("Smart Coverage Setting saved")
   }
 
   const formNode = (

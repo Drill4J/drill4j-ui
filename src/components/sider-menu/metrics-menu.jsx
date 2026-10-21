@@ -17,10 +17,8 @@ import {
   ApartmentOutlined,
   AppstoreOutlined,
   BranchesOutlined,
-  DatabaseOutlined,
   ExperimentOutlined,
   FileSearchOutlined,
-  FilterOutlined,
   FlagOutlined,
   FundOutlined,
   LineChartOutlined,
@@ -54,6 +52,10 @@ const PATH_ROUTES = {
     level: "release-tracks",
     page: "milestone-tests",
   },
+  "release-tracks/:trackId/milestones/:milestoneId/charts": {
+    level: "release-tracks",
+    page: "milestone-charts",
+  },
   "release-tracks/:trackId/milestones/:milestoneId": {
     level: "release-tracks",
     page: "milestone-applications",
@@ -66,8 +68,6 @@ const PATH_ROUTES = {
   "test-sessions/:testSessionId/builds": { level: "test-sessions", page: "session-coverage" },
   "test-sessions/:testSessionId": { level: "test-sessions", page: "session-files" },
   "test-sessions": { level: "test-sessions", page: "test-sessions" },
-  "data-collection-settings": { level: "group", page: "data-collection-settings" },
-  "data-management": { level: "group", page: "data-management" },
   "apps": { level: "group", page: "apps" },
   "": { level: "group", page: "release-tracks" },
 }
@@ -133,6 +133,7 @@ function metricsPaths({ groupId, appId, buildId, testSessionId, trackId, milesto
   const milestoneNew = track && `${track}/milestones/new`
   const milestone = track && milestoneId && `${track}/milestones/${encodeURIComponent(milestoneId)}`
   const milestoneTests = milestone && `${milestone}/tests`
+  const milestoneCharts = milestone && `${milestone}/charts`
 
   return {
     group,
@@ -143,9 +144,8 @@ function metricsPaths({ groupId, appId, buildId, testSessionId, trackId, milesto
     milestoneNew,
     milestone,
     milestoneTests,
+    milestoneCharts,
     apps: groupId && `${group}/apps`,
-    dataCollectionSettings: groupId && `${group}/data-collection-settings`,
-    dataManagement: groupId && `${group}/data-management`,
     app,
     exclusionRules: app && `${app}/method-ignore-rules`,
     trends: app && `${app}/trends`,
@@ -192,8 +192,6 @@ export function getMetricsSelectedKeys(location) {
   const byPage = {
     root: "/metrics",
     apps: p.apps,
-    "data-collection-settings": p.dataCollectionSettings,
-    "data-management": p.dataManagement,
     "test-sessions": p.sessions,
     "session-files": p.session,
     "session-coverage": p.sessionCoverage,
@@ -204,6 +202,7 @@ export function getMetricsSelectedKeys(location) {
     "milestone-new": p.milestoneNew,
     "milestone-applications": p.milestone,
     "milestone-tests": p.milestoneTests,
+    "milestone-charts": p.milestoneCharts,
     builds: p.app,
     "exclusion-rules": p.exclusionRules,
     trends: p.trends,
@@ -251,8 +250,6 @@ export function getMetricsMenuItems(location) {
         linkItem(p.releaseTracks, "Release tracks", <FlagOutlined />),
         linkItem(p.apps, "Apps", <AppstoreOutlined />),
         linkItem(p.sessions, "Test Sessions", <ExperimentOutlined />),
-        linkItem(p.dataCollectionSettings, "Data Collection Settings", <FilterOutlined />),
-        linkItem(p.dataManagement, "Data Management", <DatabaseOutlined />),
       ]),
     ]
 
@@ -297,8 +294,9 @@ export function getMetricsMenuItems(location) {
         children.push(
           divider("track-milestone-divider"),
           contextSection(`milestone-${milestoneId}`, "Milestone", [
-            linkItem(p.milestone, "Applications", <AppstoreOutlined />),
-            linkItem(p.milestoneTests, "Tests", <ThunderboltOutlined />),
+            linkItem(p.milestone, "Applications View", <AppstoreOutlined />),
+            linkItem(p.milestoneTests, "Test Projects View", <ThunderboltOutlined />),
+            linkItem(p.milestoneCharts, "Charts", <PieChartOutlined />),
           ])
         )
       }

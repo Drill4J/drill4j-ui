@@ -203,7 +203,12 @@ export function TestsReportTable({ projects, showImpact = false }) {
       className="release-tracks-apps-table"
       rowKey="testProjectId"
       size="small"
-      pagination={false}
+      pagination={{
+        pageSize: 20,
+        showSizeChanger: true,
+        pageSizeOptions: ["10", "20", "50", "100"],
+        showTotal: (total) => `${total} total`,
+      }}
       columns={columns}
       dataSource={projects}
       locale={{ emptyText: "No test projects on this milestone." }}

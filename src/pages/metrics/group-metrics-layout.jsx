@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Tabs, Typography } from "antd"
+import { Button, Tabs, Typography } from "antd"
+import { SettingOutlined } from "@ant-design/icons"
 import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom"
-import { DataCollectionSettingsTipBanner } from "./groups/data-collection-settings/data-collection-settings-tip-banner"
-import { DataManagementTipBanner } from "./groups/data-management/data-management-tip-banner"
+import { groupSettingsPath } from "../group-settings/paths"
 import { WhatIsAppTipBanner } from "./groups/group-apps/what-is-app-tip-banner"
 import { GroupTestSessionsTipBanner } from "./groups/test-sessions/group-test-sessions-tip-banner"
 import { ReleaseTracksTipBanner } from "./groups/release-tracks/release-tracks-tip-banner"
@@ -28,8 +28,6 @@ const TAB_ITEMS = [
   { key: "release-tracks", label: "Release tracks", path: "release-tracks" },
   { key: "apps", label: "Apps", path: "apps" },
   { key: "test-sessions", label: "Test Sessions", path: "test-sessions" },
-  { key: "data-collection-settings", label: "Data Collection Settings", path: "data-collection-settings" },
-  { key: "data-management", label: "Data Management", path: "data-management" },
 ]
 
 /**
@@ -77,12 +75,18 @@ export function GroupMetricsLayout() {
         {activeKey === "apps" ? <WhatIsAppTipBanner /> : null}
         {activeKey === "test-sessions" ? <GroupTestSessionsTipBanner /> : null}
         {activeKey === "release-tracks" ? <ReleaseTracksTipBanner /> : null}
-        {activeKey === "data-collection-settings" ? <DataCollectionSettingsTipBanner /> : null}
-        {activeKey === "data-management" ? <DataManagementTipBanner /> : null}
       </div>
-      <Title level={3} className="group-metrics-layout__title">
-        {groupId}
-      </Title>
+      <div className="group-metrics-layout__header">
+        <Title level={3} className="group-metrics-layout__title">
+          {groupId}
+        </Title>
+        <Button
+          icon={<SettingOutlined />}
+          onClick={() => navigate(groupSettingsPath(groupId))}
+        >
+          Group Settings
+        </Button>
+      </div>
       <Tabs
         className="group-metrics-layout__tabs"
         activeKey={activeKey}
