@@ -26,6 +26,7 @@ import {
 } from "antd"
 import { Link, useHref, useLocation, useNavigate } from "react-router-dom"
 import { signIn } from "../../../modules/auth/api-auth"
+import { safeRedirectPath } from "../../../modules/auth/safe-redirect"
 
 const SignIn = ({
   isSimpleAuthEnabled,
@@ -86,7 +87,7 @@ const SignInForm = ({ isSignUpEnabled, isOAuth2Enabled }) => {
 
   const redirectPath = useMemo(() => {
     const params = new URLSearchParams(location.search)
-    return params.get("redirect") || "/"
+    return safeRedirectPath(params.get("redirect"))
   }, [location.search])
 
   const onFinish = async (values) => {

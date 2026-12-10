@@ -38,6 +38,7 @@ import AdminManageApiKeys from "./pages/admin/manage-api-keys"
 import { AdminLayout } from "./pages/admin/admin-layout"
 import MyApiKeys from "./pages/account/my-api-keys"
 import { PrivateRoute } from "./modules/auth/private-route"
+import { safeRedirectPath } from "./modules/auth/safe-redirect"
 import AuthLayout from "./layouts/auth"
 import useAuth, { AuthProvider } from "./modules/auth/hooks/use-auth-hook"
 import ErrorLayout from "./layouts/error"
@@ -149,9 +150,11 @@ const BaseRouter = () => {
   if (!isSignedIn && !isAuthRoute) {
     const currentUrl = new URLSearchParams(location.search)
     const existingRedirect = currentUrl.get("redirect")
-    const redirectPath = existingRedirect && existingRedirect.trim() !== ''
-      ? existingRedirect
-      : location.pathname + location.search
+    const currentLocation = `${location.pathname}${location.search}`
+    const requestedRedirect = existingRedirect && existingRedirect.trim() !== ""
+      ? safeRedirectPath(existingRedirect, "")
+      : ""
+    const redirectPath = requestedRedirect || safeRedirectPath(currentLocation)
     return <Navigate to={`/sign-in?redirect=${encodeURIComponent(redirectPath)}`} />
   }
   
