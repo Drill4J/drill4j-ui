@@ -146,7 +146,8 @@ export function CreateMilestonePage() {
         <div className="release-tracks-create__apps-head">
           <Text strong>Apps in this slice</Text>
           <Text type="secondary">
-            {selectedCount} of {MOCK_GROUP_APPS.length} included · subset is allowed
+            {selectedCount} of {MOCK_GROUP_APPS.length} on this track · a new app is added to the
+            track before it can be included
           </Text>
         </div>
         <Table

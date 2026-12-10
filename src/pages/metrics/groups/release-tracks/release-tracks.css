@@ -19,6 +19,38 @@
   margin-left: auto;
 }
 
+.release-tracks-qg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.release-tracks-qg__title,
+.release-tracks-qg__baseline {
+  color: var(--d4j-muted, #5a7186);
+}
+
+.release-tracks-qg__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.release-tracks-qg__line--pass {
+  color: var(--d4j-mint-deep, #149a7c);
+}
+
+.release-tracks-qg__line--fail {
+  color: var(--d4j-warn-deep, #a67b1f);
+}
+
+.release-tracks-qg__empty {
+  color: var(--d4j-muted, #5a7186);
+}
+
 .release-tracks-page__track-label {
   font-size: 12px;
   font-weight: 500;

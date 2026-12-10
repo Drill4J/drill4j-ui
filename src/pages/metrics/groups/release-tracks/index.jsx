@@ -28,6 +28,67 @@ import "./release-tracks.css"
 
 const { Text } = Typography
 
+const CODE_TARGET = 70
+const METHODS_TARGET = 70
+
+function methodsPercent(coverage) {
+  const total = coverage?.methodsTotal ?? 0
+  if (total <= 0) {
+    return null
+  }
+  return ((coverage.methodsCovered ?? 0) / total) * 100
+}
+
+function CheckLine({ label, value, target }) {
+  if (value == null || Number.isNaN(value)) {
+    return (
+      <div className="release-tracks-qg__line">
+        <span>{label}</span>
+        <span className="release-tracks-qg__empty">—</span>
+      </div>
+    )
+  }
+  const pass = value >= target
+  return (
+    <div className={`release-tracks-qg__line release-tracks-qg__line--${pass ? "pass" : "fail"}`}>
+      <span>{label}</span>
+      <span>
+        {Math.round(value)}% {pass ? "Passing" : "Failing"}
+      </span>
+    </div>
+  )
+}
+
+function GateDetail({ title, baseline, checks }) {
+  return (
+    <div className="release-tracks-qg">
+      {title ? <div className="release-tracks-qg__title">{title}</div> : null}
+      {baseline ? <div className="release-tracks-qg__baseline">vs {baseline}</div> : null}
+      {checks.map((check) => (
+        <CheckLine key={check.label} {...check} />
+      ))}
+    </div>
+  )
+}
+
+function latestGate(milestones) {
+  const latest = milestones[0] ?? null
+  const previous = milestones[1] ?? null
+  if (!latest) {
+    return null
+  }
+  const coverage = latest.coverage
+  return {
+    milestone: latest,
+    previous,
+    overall: [
+      { label: "Code", value: coverage?.isolatedPercent ?? null, target: CODE_TARGET },
+      { label: "Methods", value: methodsPercent(coverage), target: METHODS_TARGET },
+      { label: "Tests", value: null, target: 80 },
+    ],
+  }
+}
+
 export function ReleaseTracksPage() {
   const { groupId } = useParams()
   const navigate = useNavigate()
@@ -37,6 +98,7 @@ export function ReleaseTracksPage() {
       ...track,
       milestoneCount: milestones.length,
       latest: milestones[0] ?? null,
+      gate: latestGate(milestones),
     }
   })
 
@@ -62,6 +124,46 @@ export function ReleaseTracksPage() {
         ) : (
           <Text type="secondary">—</Text>
         ),
+    },
+    {
+      title: "Overall testing",
+      key: "overall",
+      render: (_, row) =>
+        row.gate ? (
+          <GateDetail checks={row.gate.overall} />
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
+    },
+    {
+      title: "Impact testing",
+      key: "impact",
+      render: (_, row) => {
+        if (!row.gate) {
+          return <Text type="secondary">—</Text>
+        }
+        if (!row.gate.previous) {
+          return <Text type="secondary">First milestone</Text>
+        }
+        const impact = row.gate.milestone.impact
+        const changedMethods =
+          impact == null ? null : (impact.newMethods ?? 0) + (impact.modifiedMethods ?? 0)
+        return (
+          <div className="release-tracks-qg">
+            <div className="release-tracks-qg__baseline">vs {row.gate.previous.version}</div>
+            <div className="release-tracks-qg__line">
+              <span>Changed methods</span>
+              <span>{changedMethods == null ? "—" : changedMethods.toLocaleString()}</span>
+            </div>
+            <div className="release-tracks-qg__line">
+              <span>Impacted tests</span>
+              <span>
+                {impact?.impactedTests == null ? "—" : impact.impactedTests.toLocaleString()}
+              </span>
+            </div>
+          </div>
+        )
+      },
     },
     {
       title: "Created",

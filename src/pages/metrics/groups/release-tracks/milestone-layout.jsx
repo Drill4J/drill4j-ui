@@ -59,15 +59,14 @@ export function MilestoneDetailLayout() {
 
   const baselineOptions = useMemo(
     () =>
-      MOCK_MILESTONES.filter((item) => item.id !== milestone.id).map((item) => {
-        const otherTrack = getTrack(item.trackId)
-        return {
-          key: item.id,
-          label: item.version,
-          group: otherTrack?.name ?? item.trackId,
-        }
-      }),
-    [milestone.id]
+      MOCK_MILESTONES.filter(
+        (item) => item.trackId === milestone.trackId && item.id !== milestone.id
+      ).map((item) => ({
+        key: item.id,
+        label: item.version,
+        group: track?.name ?? milestone.trackId,
+      })),
+    [milestone.id, milestone.trackId, track?.name]
   )
 
   const baselineByApp = useMemo(
