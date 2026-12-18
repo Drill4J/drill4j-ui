@@ -77,7 +77,7 @@ export function ChangesSection({
   onCopyMethodLink,
   onImpactedMethodsTotalChange,
 }) {
-  const { buildId } = useParams()
+  const { groupId, appId, buildId } = useParams()
   const [changeCoverage, setChangeCoverage] = useState(null)
   const [methodsCoverage, setMethodsCoverage] = useState(null)
   const [coverageLoading, setCoverageLoading] = useState(true)
@@ -96,8 +96,8 @@ export function ChangesSection({
     setCoverageLoading(true)
 
     Promise.all([
-      getBuildCoverageByProbes(buildId, { ...coverageFilters, baselineBuildId }),
-      getBuildCoverageByMethods(buildId, { ...coverageFilters, baselineBuildId }),
+      getBuildCoverageByProbes(groupId, appId, buildId, { ...coverageFilters, baselineBuildId }),
+      getBuildCoverageByMethods(groupId, appId, buildId, { ...coverageFilters, baselineBuildId }),
     ])
       .then(([probes, methods]) => {
         if (!cancelled) {
@@ -119,7 +119,7 @@ export function ChangesSection({
     return () => {
       cancelled = true
     }
-  }, [baselineBuildId, buildId, coverageFilters])
+  }, [groupId, appId, baselineBuildId, buildId, coverageFilters])
 
   useEffect(() => {
     if (!buildId || !baselineBuildId) {
@@ -131,7 +131,7 @@ export function ChangesSection({
     let cancelled = false
     setTreemapLoading(true)
 
-    getChangesCoverageTreemap(buildId, baselineBuildId, {
+    getChangesCoverageTreemap(groupId, appId, buildId, baselineBuildId, {
       ...coverageFilters,
       includeOtherBuilds,
     })
@@ -154,7 +154,7 @@ export function ChangesSection({
     return () => {
       cancelled = true
     }
-  }, [baselineBuildId, buildId, coverageFilters, includeOtherBuilds])
+  }, [groupId, appId, baselineBuildId, buildId, coverageFilters, includeOtherBuilds])
 
   const showTreemapSkeleton = Boolean(baselineBuildId) && treemapLoading && treemapRoots.length === 0
 

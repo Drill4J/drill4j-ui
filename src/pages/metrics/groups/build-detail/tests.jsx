@@ -19,14 +19,14 @@ import { TestingSummary } from "./build-info"
 import { useSectionFocusRef } from "./use-section-focus"
 
 export const BuildTestsPage = () => {
-  const { groupId, buildId } = useParams()
+  const { groupId, appId, buildId } = useParams()
   const navigate = useNavigate()
   const sessionsRef = useSectionFocusRef("sessions")
   const { sessionCount, testRunCount, statsLoading } = useOutletContext() ?? {}
 
   const handleSessionClick = (session) => {
     navigate(
-      `/metrics/${groupId}/test-sessions/${encodeURIComponent(session.testSessionId)}?buildId=${encodeURIComponent(buildId)}`
+      `/metrics/${groupId}/test-sessions/${encodeURIComponent(session.testSessionId)}?buildId=${encodeURIComponent(buildId)}&appId=${encodeURIComponent(appId)}`
     )
   }
 
@@ -41,6 +41,7 @@ export const BuildTestsPage = () => {
       </div>
       <TestProjectsSessionsTable
         groupId={groupId}
+        appId={appId}
         buildId={buildId}
         tallSkeleton
         onSessionClick={handleSessionClick}

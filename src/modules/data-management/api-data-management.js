@@ -25,7 +25,7 @@ import { runCatching } from "../util"
 export async function deleteBuild(groupId, appId, buildId) {
   const response = await runCatching(
     axios.delete(
-      `/data-management/groups/${encodeURIComponent(groupId)}/apps/${encodeURIComponent(
+      `/groups/${encodeURIComponent(groupId)}/apps/${encodeURIComponent(
         appId
       )}/builds/${encodeURIComponent(buildId)}`
     )
@@ -35,15 +35,19 @@ export async function deleteBuild(groupId, appId, buildId) {
 
 /**
  * @param {string} groupId
+ * @param {string} testProjectId
  * @param {string} testSessionId
  * @returns {Promise<string>}
  */
-export async function deleteTestSession(groupId, testSessionId) {
+export async function deleteTestSession(groupId, testProjectId, testSessionId) {
+  if (!testProjectId) {
+    throw new Error("testProjectId is required to delete a test session")
+  }
   const response = await runCatching(
     axios.delete(
-      `/data-management/groups/${encodeURIComponent(
-        groupId
-      )}/tests/sessions/${encodeURIComponent(testSessionId)}`
+      `/groups/${encodeURIComponent(groupId)}/test-projects/${encodeURIComponent(
+        testProjectId
+      )}/sessions/${encodeURIComponent(testSessionId)}`
     )
   )
   return response.data.message

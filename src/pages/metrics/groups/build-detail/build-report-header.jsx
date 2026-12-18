@@ -100,11 +100,11 @@ export function useBuildQualityReport({
       try {
         const changeFilters = hasBaseline ? { ...coverageFilters, baselineBuildId } : null
         const requests = [
-          API.getBuildCoverageByProbes(buildId, coverageFilters),
-          API.getBuildCoverageByMethods(buildId, coverageFilters),
+          API.getBuildCoverageByProbes(groupId, appId, buildId, coverageFilters),
+          API.getBuildCoverageByMethods(groupId, appId, buildId, coverageFilters),
         ]
         if (changeFilters) {
-          requests.push(API.getBuildCoverageByProbes(buildId, changeFilters))
+          requests.push(API.getBuildCoverageByProbes(groupId, appId, buildId, changeFilters))
         }
         const [probes, methods, changeProbes] = await Promise.all(requests)
         if (!cancelled) {
@@ -127,7 +127,7 @@ export function useBuildQualityReport({
     return () => {
       cancelled = true
     }
-  }, [buildId, coverageFilters, hasBaseline, baselineBuildId])
+  }, [groupId, appId, buildId, coverageFilters, hasBaseline, baselineBuildId])
 
   useEffect(() => {
     if (!hasBaseline || !build?.buildVersion || !baselineBuild?.buildVersion) {
@@ -140,7 +140,7 @@ export function useBuildQualityReport({
     const loadImpact = async () => {
       try {
         const [summary, report] = await Promise.all([
-          API.getBuildChangesSummary(buildId, baselineBuildId),
+          API.getBuildChangesSummary(groupId, appId, buildId, baselineBuildId),
           API.getBuildDiffReport({
             groupId,
             appId,

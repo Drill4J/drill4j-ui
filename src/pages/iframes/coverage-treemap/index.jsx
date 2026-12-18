@@ -15,14 +15,20 @@
  */
 import { Col, Divider, Row } from "antd"
 import { CoverageTreemapCanvas } from "../../../components/charts/treemap-canvas"
+import { buildPath } from "../../../modules/metrics/api-metrics"
+
+const coverageChartEndpoint = ({ groupId, appId, buildId }) =>
+  `${buildPath(groupId, appId, buildId)}/coverage-chart`
 
 export const CoverageTreemapPage = () => (
   <>
     <Row>
       <Col span={24}>
         <CoverageTreemapCanvas
-          apiEndpoint={"/metrics/coverage-treemap"}
+          apiEndpoint={coverageChartEndpoint}
           queryParams={[
+              "groupId",
+              "appId",
               "buildId",
               "envIds",
               "branches",

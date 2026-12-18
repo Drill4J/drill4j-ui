@@ -165,6 +165,8 @@ function buildTableTree(treemapRoots) {
 
 /**
  * @param {{
+ *   groupId: string,
+ *   appId: string,
  *   buildId: string,
  *   coverageFilters: { branches?: string[], envIds?: string[], testResults?: string[] },
  *   data: object[],
@@ -192,6 +194,8 @@ function buildTableTree(treemapRoots) {
  * }} props
  */
 export function CoveragePackageTree({
+  groupId,
+  appId,
   buildId,
   coverageFilters,
   data,
@@ -390,6 +394,8 @@ export function CoveragePackageTree({
                     <Text strong>{formatPackageLabel(record.packageName)}</Text>
                   </div>
                   <CoverageClassesTable
+                    groupId={groupId}
+                    appId={appId}
                     buildId={buildId}
                     coverageFilters={coverageFilters}
                     packageName={record.packageName}
@@ -439,6 +445,8 @@ export function CoveragePackageTree({
       },
     ],
     [
+      groupId,
+      appId,
       buildId,
       coverageFilters,
       expandedClassesKey,

@@ -17,6 +17,8 @@ import { CoveragePackageTree } from "./coverage-package-tree"
 
 /**
  * @param {{
+ *   groupId: string,
+ *   appId: string,
  *   buildId: string,
  *   coverageFilters: { branches?: string[], envIds?: string[], testResults?: string[] },
  *   treemapRoots: object[],
@@ -44,6 +46,8 @@ import { CoveragePackageTree } from "./coverage-package-tree"
  * }} props
  */
 export function CoverageTables({
+  groupId,
+  appId,
   buildId,
   coverageFilters,
   treemapRoots,
@@ -71,6 +75,8 @@ export function CoverageTables({
 }) {
   return (
     <CoveragePackageTree
+      groupId={groupId}
+      appId={appId}
       buildId={buildId}
       coverageFilters={coverageFilters}
       data={treemapRoots}

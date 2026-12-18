@@ -18,6 +18,7 @@ import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom"
 import { TrendsPromoBanner } from "../app-hub/trends-promo-banner"
 import { WhatIsBuildTipBanner } from "../app-hub/what-is-build-tip-banner"
 import { ExclusionRulesTipBanner } from "../method-ignore-rules/exclusion-rules-tip-banner"
+import { AppGateSettings } from "../group-apps/app-gate-settings"
 import "./app-detail-layout.css"
 
 const { Title } = Typography
@@ -66,6 +67,7 @@ export function AppDetailLayout() {
       <Title level={3} className="app-detail-layout__title">
         {appId}
       </Title>
+      <AppGateSettings key={`${groupId}:${appId}`} groupId={groupId} appId={appId} />
       <Tabs
         className="app-detail-layout__tabs"
         activeKey={activeKey}

@@ -140,6 +140,7 @@ export const TestSessionResultsPage = () => {
   const { testDefinitionId, updateCoverageParams } = useTestSessionCoverageSearchParams()
   const {
     buildId,
+    appId: selectedAppId,
     path: selectedPath,
     launchId,
     testResults,
@@ -183,6 +184,9 @@ export const TestSessionResultsPage = () => {
   const [testFilesTotal, setTestFilesTotal] = useState(0)
   const [launchesTotal, setLaunchesTotal] = useState(0)
   const [buildsTotal, setBuildsTotal] = useState(0)
+  // Links created before appId was kept in the URL only carry buildId.
+  const buildAppId =
+    selectedAppId ?? builds.find((build) => build.buildId === buildId)?.appId
   const [fileFilterOptions, setFileFilterOptions] = useState({
     testPaths: [],
     results: [],
@@ -670,7 +674,7 @@ export const TestSessionResultsPage = () => {
 
   const handleBuildClick = useCallback(
     (build) => {
-      updateQueryParams({ buildId: build.buildId })
+      updateQueryParams({ buildId: build.buildId, appId: build.appId })
       requestAnimationFrame(scrollToSessionCoverageCharts)
     },
     [updateQueryParams]
@@ -921,9 +925,9 @@ export const TestSessionResultsPage = () => {
                 onTableChange={handleBuildsTableChange}
                 onRowClick={handleBuildClick}
               />
-              {buildId ? (
+              {buildId && buildAppId ? (
                 <div id={SESSION_COVERAGE_CHARTS_ID} className="test-session-section__impact">
-                  <SessionSelectedBuildPanel groupId={groupId} buildId={buildId} />
+                  <SessionSelectedBuildPanel groupId={groupId} appId={buildAppId} buildId={buildId} />
                   <SessionCoverageFiltersBar
                     groupId={groupId}
                     testSessionId={testSessionId}
@@ -933,7 +937,7 @@ export const TestSessionResultsPage = () => {
                       updateCoverageParams({ testDefinitionId: value })
                     }
                   />
-                  <TestSessionCoverageSection buildId={buildId} />
+                  <TestSessionCoverageSection appId={buildAppId} buildId={buildId} />
                 </div>
               ) : (
                 <Text type="secondary" className="test-session-section__hint">

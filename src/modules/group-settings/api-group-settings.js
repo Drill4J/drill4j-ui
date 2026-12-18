@@ -22,7 +22,7 @@ import { runCatching } from "../util"
  */
 export async function getGroupSettings(groupId) {
   const response = await runCatching(
-    axios.get(`/group-settings/${encodeURIComponent(groupId)}`)
+    axios.get(`/groups/${encodeURIComponent(groupId)}/settings`)
   )
   return response.data.data
 }
@@ -34,7 +34,7 @@ export async function getGroupSettings(groupId) {
  */
 export async function saveGroupSettings(groupId, payload) {
   const response = await runCatching(
-    axios.put(`/group-settings/${encodeURIComponent(groupId)}`, payload)
+    axios.put(`/groups/${encodeURIComponent(groupId)}/settings`, payload)
   )
   return response.data.message
 }
@@ -45,7 +45,7 @@ export async function saveGroupSettings(groupId, payload) {
  */
 export async function clearGroupSettings(groupId) {
   const response = await runCatching(
-    axios.delete(`/group-settings/${encodeURIComponent(groupId)}`)
+    axios.delete(`/groups/${encodeURIComponent(groupId)}/settings`)
   )
   return response.data.message
 }

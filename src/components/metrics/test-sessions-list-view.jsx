@@ -27,12 +27,13 @@ import { useTestSessionsSearchParams } from "../../pages/metrics/groups/build-de
  *
  * @param {{
  *   groupId: string,
+ *   appId?: string, required together with buildId
  *   buildId?: string,
  *   onRowClick: (session: object) => void,
  *   tallSkeleton?: boolean,
  * }} props
  */
-export function TestSessionsListView({ groupId, buildId, onRowClick, tallSkeleton = false }) {
+export function TestSessionsListView({ groupId, appId, buildId, onRowClick, tallSkeleton = false }) {
   const { isAdmin } = useAuth()
   const {
     page,
@@ -62,6 +63,7 @@ export function TestSessionsListView({ groupId, buildId, onRowClick, tallSkeleto
         const fetchSessions = buildId
           ? API.getBuildTestSessions({
               groupId,
+              appId,
               buildId,
               testTaskIds,
               testProjectIds,
@@ -105,6 +107,7 @@ export function TestSessionsListView({ groupId, buildId, onRowClick, tallSkeleto
     }
   }, [
     groupId,
+    appId,
     buildId,
     testTaskIds,
     testProjectIds,
@@ -123,6 +126,7 @@ export function TestSessionsListView({ groupId, buildId, onRowClick, tallSkeleto
       try {
         const successMessage = await DataManagementAPI.deleteTestSession(
           groupId,
+          session.testProjectId,
           session.testSessionId
         )
         message.success(successMessage)

@@ -13,17 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Table, Typography } from "antd"
+import { useEffect, useState } from "react"
+import { Alert, Button, Spin, Table, Typography } from "antd"
 import { LineChartOutlined, PlusOutlined } from "@ant-design/icons"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import {
-  formatCreatedAt,
-  getMilestonesForTrack,
-  getTrack,
-  milestonePath,
-  newMilestonePath,
-  trackTrendsPath,
-} from "./mock-data"
+import { listMilestones, listReleaseTracks } from "../../../../modules/metrics/api-release-tracks"
+import { milestonePath, newMilestonePath, trackTrendsPath } from "./paths"
 import "./release-tracks.css"
 
 const { Text, Title } = Typography
@@ -31,26 +26,46 @@ const { Text, Title } = Typography
 export function TrackPage() {
   const { groupId, trackId } = useParams()
   const navigate = useNavigate()
-  const track = getTrack(trackId)
-  const milestones = getMilestonesForTrack(trackId)
+  const [track, setTrack] = useState()
+  const [milestones, setMilestones] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState()
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(undefined)
+    setTrack(undefined)
+    Promise.all([listReleaseTracks(groupId), listMilestones(groupId, trackId)])
+      .then(([tracks, data]) => {
+        if (!cancelled) {
+          setTrack(tracks.find((item) => item.trackId === trackId))
+          setMilestones(data)
+        }
+      }).catch((failure) => {
+        if (!cancelled) setError(`Failed to load track. ${failure.message}`)
+      }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [groupId, trackId])
 
   const columns = [
     {
       title: "Milestone",
-      dataIndex: "version",
-      key: "version",
-      render: (version, row) => (
-        <Link to={milestonePath(groupId, trackId, row.id)}>{version}</Link>
+      dataIndex: "milestoneId",
+      key: "milestoneId",
+      render: (milestoneId) => (
+        <Link to={milestonePath(groupId, trackId, milestoneId)}>{milestoneId}</Link>
       ),
     },
     {
       title: "Created",
       dataIndex: "createdAt",
       key: "createdAt",
-      render: formatCreatedAt,
+      render: (value) => value || "—",
     },
   ]
 
+  if (loading) return <Spin />
+  if (error) return <Alert type="error" showIcon message={error} />
   if (!track) {
     return (
       <div className="release-tracks-page">
@@ -63,7 +78,7 @@ export function TrackPage() {
     <div className="release-tracks-page">
       <div className="release-tracks-page__toolbar">
         <Title level={4} className="release-tracks-create__title">
-          {track.name}
+          {track.trackId}
         </Title>
         <div className="release-tracks-page__actions">
           <Button
@@ -82,7 +97,7 @@ export function TrackPage() {
         </div>
       </div>
       <Table
-        rowKey="id"
+        rowKey="milestoneId"
         size="small"
         pagination={false}
         columns={columns}

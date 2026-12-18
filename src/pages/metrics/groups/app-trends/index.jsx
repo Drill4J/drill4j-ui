@@ -265,7 +265,7 @@ export const AppTrendsPage = () => {
     const loadBaselineBuild = async () => {
       setBaselineLoading(true)
       try {
-        const detail = await API.getBuildDetail(baselineBuildId)
+        const detail = await API.getBuildDetail(groupId, appId, baselineBuildId)
         if (!cancelled) {
           setBaselineBuild(detail)
         }
@@ -284,7 +284,7 @@ export const AppTrendsPage = () => {
     return () => {
       cancelled = true
     }
-  }, [baselineBuildId])
+  }, [groupId, appId, baselineBuildId])
 
   useEffect(() => {
     let cancelled = false

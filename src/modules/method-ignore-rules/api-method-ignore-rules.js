@@ -17,30 +17,33 @@ import axios from "axios"
 import { runCatching } from "../util"
 
 const scopePath = (groupId, appId, buildId) =>
-  `/data-management/groups/${encodeURIComponent(groupId)}/apps/${encodeURIComponent(appId)}/builds/${encodeURIComponent(buildId)}/raw-methods`
+  `/groups/${encodeURIComponent(groupId)}/apps/${encodeURIComponent(appId)}/builds/${encodeURIComponent(buildId)}/raw-methods`
 
-export async function getRules(groupId, appId, page = 1, pageSize = 20) {
-  const response = await runCatching(
-    axios.get("/data-management/method-ignore-rules", {
-      params: { groupId, appId, page, pageSize },
-    })
-  )
-  return response.data.data
+const exclusionRulesPath = (groupId, appId) =>
+  `/groups/${encodeURIComponent(groupId)}/apps/${encodeURIComponent(appId)}/exclusion-rules`
+
+/**
+ * All exclusion rules of an app. The backend returns a plain list while
+ * openapi.yml documents a paged view, so both shapes are accepted.
+ * @returns {Promise<{ namePattern?: string, classnamePattern?: string }[]>}
+ */
+export async function getRules(groupId, appId) {
+  const response = await runCatching(axios.get(exclusionRulesPath(groupId, appId)))
+  const data = response.data.data
+  return Array.isArray(data) ? data : data?.data ?? []
 }
 
-export async function createRule(payload) {
-  const response = await runCatching(
-    axios.post("/data-management/method-ignore-rules", payload)
-  )
-  return response.data.message
-}
-
-export async function deleteRule(groupId, appId, id) {
-  const response = await runCatching(
-    axios.delete(`/data-management/method-ignore-rules/${id}`, {
-      params: { groupId, appId },
-    })
-  )
+/**
+ * Replaces the whole rule set of an app; rules missing from the list are deleted.
+ * @param {{ namePattern?: string, classnamePattern?: string }[]} rules
+ * @returns {Promise<string>}
+ */
+export async function saveRules(groupId, appId, rules) {
+  const payload = rules.map(({ namePattern, classnamePattern }) => ({
+    namePattern: namePattern || null,
+    classnamePattern: classnamePattern || null,
+  }))
+  const response = await runCatching(axios.put(exclusionRulesPath(groupId, appId), payload))
   return response.data.message
 }
 
@@ -60,7 +63,7 @@ export async function getMethods(
   pageSize = 100
 ) {
   const response = await runCatching(
-    axios.get(`${scopePath(groupId, appId, buildId)}/methods`, {
+    axios.get(`${scopePath(groupId, appId, buildId)}/list`, {
       params: { className, page, pageSize },
     })
   )

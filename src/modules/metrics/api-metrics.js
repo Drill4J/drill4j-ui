@@ -20,6 +20,26 @@ import {
   serializeListQueryParams,
 } from "./query-params"
 
+const enc = encodeURIComponent
+
+function requireId(name, value) {
+  if (!value) {
+    throw new Error(`${name} is required`)
+  }
+  return enc(value)
+}
+
+const groupPath = (groupId) => `/groups/${requireId("groupId", groupId)}`
+
+const appPath = (groupId, appId) =>
+  `${groupPath(groupId)}/apps/${requireId("appId", appId)}`
+
+export const buildPath = (groupId, appId, buildId) =>
+  `${appPath(groupId, appId)}/builds/${requireId("buildId", buildId)}`
+
+const testSessionPath = (groupId, testSessionId) =>
+  `${groupPath(groupId)}/test-sessions/${requireId("testSessionId", testSessionId)}`
+
 /** Coalesce concurrent identical requests (e.g. React StrictMode double-mount in dev). */
 const pendingRequests = new Map()
 
@@ -46,7 +66,7 @@ export function dedupedRequest(key, request) {
  */
 export async function getGroups() {
   return dedupedRequest("groups", async () => {
-    const response = await runCatching(axios.get("/metrics/groups"))
+    const response = await runCatching(axios.get("/groups"))
     return response.data.data
   })
 }
@@ -57,9 +77,7 @@ export async function getGroups() {
  */
 export async function getApplications(groupId) {
   return dedupedRequest(`applications:${groupId}`, async () => {
-    const response = await runCatching(
-      axios.get("/metrics/applications", { params: { groupId } })
-    )
+    const response = await runCatching(axios.get(`${groupPath(groupId)}/apps`))
     return response.data.data
   })
 }
@@ -107,10 +125,8 @@ export async function getBuilds(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/builds", {
+      axios.get(`${appPath(groupId, appId)}/builds`, {
         params: serializeListQueryParams({
-          groupId,
-          appId,
           branches,
           envIds,
           commitSha,
@@ -140,7 +156,7 @@ export async function getAppBranches(groupId, appId, params = {}) {
   const { query, page = 1, pageSize = 50 } = params
   return dedupedRequest(`branches:${groupId}:${appId}:${query || ""}:${page}:${pageSize}`, async () => {
     const response = await runCatching(
-      axios.get("/metrics/apps/branches", { params: { groupId, appId, query, page, pageSize } })
+      axios.get(`${appPath(groupId, appId)}/branches`, { params: { query, page, pageSize } })
     )
     return {
       data: response.data.data,
@@ -159,7 +175,7 @@ export async function getAppEnvIds(groupId, appId, params = {}) {
   const { query, page = 1, pageSize = 50 } = params
   return dedupedRequest(`env-ids:${groupId}:${appId}:${query || ""}:${page}:${pageSize}`, async () => {
     const response = await runCatching(
-      axios.get("/metrics/apps/env-ids", { params: { groupId, appId, query, page, pageSize } })
+      axios.get(`${appPath(groupId, appId)}/env-ids`, { params: { query, page, pageSize } })
     )
     return {
       data: response.data.data,
@@ -178,7 +194,8 @@ export async function getAppTestTags(groupId, appId, params = {}) {
   const { query, page = 1, pageSize = 50 } = params
   return dedupedRequest(`test-tags:${groupId}:${appId}:${query || ""}:${page}:${pageSize}`, async () => {
     const response = await runCatching(
-      axios.get("/metrics/apps/test-tags", { params: { groupId, appId, query, page, pageSize } })
+      // NOTE: served by the backend but missing from openapi.yml
+      axios.get(`${appPath(groupId, appId)}/test-tags`, { params: { query, page, pageSize } })
     )
     return {
       data: response.data.data,
@@ -221,10 +238,8 @@ export async function getAppCoverageTrends(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/apps/trends/coverage", {
+      axios.get(`${appPath(groupId, appId)}/coverage-trends`, {
         params: serializeListQueryParams({
-          groupId,
-          appId,
           branches,
           envIds,
           testTags,
@@ -275,10 +290,8 @@ export async function getAppChangesTrends(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/apps/trends/changes", {
+      axios.get(`${appPath(groupId, appId)}/changes-trends`, {
         params: serializeListQueryParams({
-          groupId,
-          appId,
           branches,
           envIds,
           testTags,
@@ -294,27 +307,31 @@ export async function getAppChangesTrends(params) {
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  */
-export async function getBuildDetail(buildId) {
-  return dedupedRequest(`build:${buildId}`, async () => {
-    const response = await runCatching(
-      axios.get(`/metrics/builds/${encodeURIComponent(buildId)}`)
-    )
+export async function getBuildDetail(groupId, appId, buildId) {
+  const path = buildPath(groupId, appId, buildId)
+  return dedupedRequest(`build:${groupId}:${appId}:${buildId}`, async () => {
+    const response = await runCatching(axios.get(path))
     return response.data.data
   })
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  * @param {{ baselineBuildId?: string, envIds?: string[], branches?: string[], testResults?: string[], testProjectIds?: string[] }} [filters]
  */
-export async function getBuildCoverageByProbes(buildId, filters = {}) {
+export async function getBuildCoverageByProbes(groupId, appId, buildId, filters = {}) {
+  const path = buildPath(groupId, appId, buildId)
   const { baselineBuildId, envIds, branches, testResults, testProjectIds } = filters
-  const key = `coverage-probes:${buildId}:${baselineBuildId}:${envIds?.join(",")}:${branches?.join(",")}:${testResults?.join(",")}:${testProjectIds?.join(",")}`
+  const key = `coverage-probes:${groupId}:${appId}:${buildId}:${baselineBuildId}:${envIds?.join(",")}:${branches?.join(",")}:${testResults?.join(",")}:${testProjectIds?.join(",")}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/builds/${encodeURIComponent(buildId)}/coverage-by-probes`, {
+      axios.get(`${path}/coverage-by-probes`, {
         params: serializeListQueryParams({
           baselineBuildId,
           envIds,
@@ -330,15 +347,18 @@ export async function getBuildCoverageByProbes(buildId, filters = {}) {
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  * @param {{ baselineBuildId?: string, envIds?: string[], branches?: string[], testResults?: string[], testProjectIds?: string[] }} [filters]
  */
-export async function getBuildCoverageByMethods(buildId, filters = {}) {
+export async function getBuildCoverageByMethods(groupId, appId, buildId, filters = {}) {
+  const path = buildPath(groupId, appId, buildId)
   const { baselineBuildId, envIds, branches, testResults, testProjectIds } = filters
-  const key = `coverage-methods:${buildId}:${baselineBuildId}:${envIds?.join(",")}:${branches?.join(",")}:${testResults?.join(",")}:${testProjectIds?.join(",")}`
+  const key = `coverage-by-methods:${groupId}:${appId}:${buildId}:${baselineBuildId}:${envIds?.join(",")}:${branches?.join(",")}:${testResults?.join(",")}:${testProjectIds?.join(",")}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/builds/${encodeURIComponent(buildId)}/coverage-by-methods`, {
+      axios.get(`${path}/coverage-by-methods`, {
         params: serializeListQueryParams({
           baselineBuildId,
           envIds,
@@ -354,14 +374,17 @@ export async function getBuildCoverageByMethods(buildId, filters = {}) {
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  * @param {string} baselineBuildId
  */
-export async function getBuildChangesSummary(buildId, baselineBuildId) {
-  const key = `changes-summary:${buildId}:${baselineBuildId}`
+export async function getBuildChangesSummary(groupId, appId, buildId, baselineBuildId) {
+  const path = buildPath(groupId, appId, buildId)
+  const key = `changes-summary:${groupId}:${appId}:${buildId}:${baselineBuildId}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/builds/${encodeURIComponent(buildId)}/changes-summary`, {
+      axios.get(`${path}/changes/summary`, {
         params: { baselineBuildId },
       })
     )
@@ -384,6 +407,7 @@ export async function getBuildDiffReport(params) {
   const key = `build-diff-report:${groupId}:${appId}:${buildVersion}:${baselineBuildVersion}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
+      // NOTE: legacy route; no scoped replacement exists and it is missing from openapi.yml
       axios.get("/metrics/build-diff-report", {
         params: { groupId, appId, buildVersion, baselineBuildVersion },
       })
@@ -393,25 +417,27 @@ export async function getBuildDiffReport(params) {
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  */
-export async function getSimilarBuilds(buildId) {
-  return dedupedRequest(`similar-builds:${buildId}`, async () => {
-    const response = await runCatching(
-      axios.get(`/metrics/builds/${encodeURIComponent(buildId)}/similar-builds`)
-    )
+export async function getSimilarBuilds(groupId, appId, buildId) {
+  const path = buildPath(groupId, appId, buildId)
+  return dedupedRequest(`similar-builds:${groupId}:${appId}:${buildId}`, async () => {
+    const response = await runCatching(axios.get(`${path}/similar-builds`))
     return response.data.data
   })
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  */
-export async function getBuildTestSessionStats(buildId) {
-  return dedupedRequest(`test-session-stats:${buildId}`, async () => {
-    const response = await runCatching(
-      axios.get(`/metrics/builds/${encodeURIComponent(buildId)}/test-session-stats`)
-    )
+export async function getBuildTestSessionStats(groupId, appId, buildId) {
+  const path = buildPath(groupId, appId, buildId)
+  return dedupedRequest(`test-session-stats:${groupId}:${appId}:${buildId}`, async () => {
+    const response = await runCatching(axios.get(`${path}/test-sessions/summary`))
     return response.data.data
   })
 }
@@ -456,9 +482,8 @@ export async function getGroupTestSessions(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/test-sessions", {
+      axios.get(`${groupPath(groupId)}/test-sessions`, {
         params: serializeListQueryParams({
-          groupId,
           testTaskIds,
           testProjectIds,
           createdBys,
@@ -480,6 +505,7 @@ export async function getGroupTestSessions(params) {
 /**
  * @param {{
  *   groupId: string,
+ *   appId: string,
  *   buildId: string,
  *   testTaskIds?: string[],
  *   testProjectIds?: string[],
@@ -495,6 +521,7 @@ export async function getGroupTestSessions(params) {
 export async function getBuildTestSessions(params) {
   const {
     groupId,
+    appId,
     buildId,
     testTaskIds = [],
     testProjectIds = [],
@@ -505,9 +532,11 @@ export async function getBuildTestSessions(params) {
     page = 1,
     pageSize = 20,
   } = params
+  const path = buildPath(groupId, appId, buildId)
   const key = [
     "build-test-sessions",
     groupId,
+    appId,
     buildId,
     testTaskIds.join(","),
     testProjectIds.join(","),
@@ -520,9 +549,8 @@ export async function getBuildTestSessions(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/builds/${encodeURIComponent(buildId)}/test-sessions`, {
+      axios.get(`${path}/test-sessions`, {
         params: serializeListQueryParams({
-          groupId,
           testTaskIds,
           testProjectIds,
           createdBys,
@@ -565,9 +593,8 @@ export async function getTestSessionFilterOptions(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/test-sessions/filter-options", {
+      axios.get(`${groupPath(groupId)}/test-sessions/filter-options`, {
         params: {
-          groupId,
           field,
           query,
           page,
@@ -592,8 +619,8 @@ export async function getTestSessionDetail(groupId, testSessionId, buildId) {
   const key = `test-session:${groupId}:${testSessionId}:${buildId ?? ""}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/test-sessions/${encodeURIComponent(testSessionId)}`, {
-        params: { groupId, buildId },
+      axios.get(testSessionPath(groupId, testSessionId), {
+        params: { buildId },
       })
     )
     return response.data.data
@@ -611,8 +638,8 @@ export async function getTestSessionBuilds(groupId, testSessionId, params = {}) 
   const key = `test-session-builds:${groupId}:${testSessionId}:${page}:${pageSize}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/test-sessions/${encodeURIComponent(testSessionId)}/builds`, {
-        params: { groupId, page, pageSize },
+      axios.get(`${testSessionPath(groupId, testSessionId)}/builds`, {
+        params: { page, pageSize },
       })
     )
     return {
@@ -636,10 +663,9 @@ export async function getTestSessionCoverageSummary(
   const key = `test-session-coverage:${groupId}:${testSessionId}:${buildId}:${testDefinitionId ?? ""}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(
-        `/metrics/test-sessions/${encodeURIComponent(testSessionId)}/coverage-summary`,
-        { params: { groupId, buildId, testDefinitionId } }
-      )
+      axios.get(`${testSessionPath(groupId, testSessionId)}/coverage`, {
+        params: { buildId, testDefinitionId },
+      })
     )
     return response.data.data
   })
@@ -669,8 +695,8 @@ export async function getTestSessionDefinitions(groupId, testSessionId, buildId,
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/test-sessions/${encodeURIComponent(testSessionId)}/definitions`, {
-        params: { groupId, buildId, query, page, pageSize },
+      axios.get(`${testSessionPath(groupId, testSessionId)}/definitions`, {
+        params: { buildId, query, page, pageSize },
       })
     )
     return {
@@ -725,9 +751,8 @@ export async function getTestLaunches(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get(`/metrics/test-sessions/${encodeURIComponent(testSessionId)}/launches`, {
+      axios.get(`${testSessionPath(groupId, testSessionId)}/launches`, {
         params: serializeListQueryParams({
-          groupId,
           buildId,
           path,
           testNames,
@@ -788,10 +813,9 @@ export async function getTestFileLaunches(params) {
   return dedupedRequest(key, async () => {
     const response = await runCatching(
       axios.get(
-        `/metrics/test-sessions/${encodeURIComponent(testSessionId)}/file-launches`,
+        `${testSessionPath(groupId, testSessionId)}/test-files`,
         {
           params: serializeListQueryParams({
-            groupId,
             buildId,
             testPaths,
             results,
@@ -824,9 +848,9 @@ export async function getTestFileLaunchFilterOptions(params) {
   return dedupedRequest(key, async () => {
     const response = await runCatching(
       axios.get(
-        `/metrics/test-sessions/${encodeURIComponent(testSessionId)}/file-launches/filter-options`,
+        `${testSessionPath(groupId, testSessionId)}/test-files/filter-options`,
         {
-          params: serializeListQueryParams({ groupId, buildId }),
+          params: serializeListQueryParams({ buildId }),
           paramsSerializer: axiosListParamsSerializer,
         }
       )
@@ -860,10 +884,9 @@ export async function getTestFileLaunchPathOptions(params) {
   return dedupedRequest(key, async () => {
     const response = await runCatching(
       axios.get(
-        `/metrics/test-sessions/${encodeURIComponent(testSessionId)}/file-launches/filter-options`,
+        `${testSessionPath(groupId, testSessionId)}/test-files/filter-options`,
         {
           params: serializeListQueryParams({
-            groupId,
             buildId,
             query,
             page,
@@ -921,10 +944,9 @@ export async function getTestFileLaunchPage(params) {
   return dedupedRequest(key, async () => {
     const response = await runCatching(
       axios.get(
-        `/metrics/test-sessions/${encodeURIComponent(testSessionId)}/file-launches/page`,
+        `${testSessionPath(groupId, testSessionId)}/test-files/page`,
         {
           params: serializeListQueryParams({
-            groupId,
             buildId,
             path,
             testPaths,
@@ -955,9 +977,9 @@ export async function getTestLaunchFilterOptions(params) {
   return dedupedRequest(key, async () => {
     const response = await runCatching(
       axios.get(
-        `/metrics/test-sessions/${encodeURIComponent(testSessionId)}/launches/filter-options`,
+        `${testSessionPath(groupId, testSessionId)}/launches/filter-options`,
         {
-          params: serializeListQueryParams({ groupId, buildId, path }),
+          params: serializeListQueryParams({ buildId, path }),
           paramsSerializer: axiosListParamsSerializer,
         }
       )
@@ -1013,10 +1035,9 @@ export async function getTestLaunchPage(params) {
   return dedupedRequest(key, async () => {
     const response = await runCatching(
       axios.get(
-        `/metrics/test-sessions/${encodeURIComponent(testSessionId)}/launches/page`,
+        `${testSessionPath(groupId, testSessionId)}/launches/page`,
         {
           params: serializeListQueryParams({
-            groupId,
             buildId,
             path,
             launchId,
@@ -1039,8 +1060,8 @@ function impactedTestsScopeKey(body) {
   return [
     body.groupId,
     body.appId,
-    body.buildVersion,
-    body.baselineBuildVersion,
+    body.buildId,
+    body.baselineBuildId,
     body.methodSignature || "",
     body.testPath || "",
     body.testName || "",
@@ -1057,13 +1078,27 @@ function impactedTestsScopeKey(body) {
 }
 
 /**
- * @param {object} body
+ * Splits the scope identifiers out of an impacted-tests body: they go to the path
+ * and query, the remaining filters go to the request body.
+ */
+function impactedTestsRequest(body) {
+  const { groupId, appId, buildId, baselineBuildId, ...filters } = body
+  const path = `${buildPath(groupId, appId, buildId)}/impacted-tests`
+  if (!baselineBuildId) {
+    throw new Error("baselineBuildId is required")
+  }
+  return { path, filters, config: { params: { baselineBuildId } } }
+}
+
+/**
+ * @param {{ groupId: string, appId: string, buildId: string, baselineBuildId: string } & object} body
  * TODO: pass `impactStatuses` from the UI; omit for now so the API default (IMPACTED) applies.
  */
 export async function postImpactedTests(body) {
+  const { path, filters, config } = impactedTestsRequest(body)
   const key = `impacted-tests:${impactedTestsScopeKey(body)}:${body.page ?? 1}:${body.pageSize ?? 20}`
   return dedupedRequest(key, async () => {
-    const response = await runCatching(axios.post("/metrics/impacted-tests", body))
+    const response = await runCatching(axios.post(path, filters, config))
     return {
       data: response.data.data,
       paging: response.data.paging,
@@ -1072,15 +1107,15 @@ export async function postImpactedTests(body) {
 }
 
 /**
- * @param {object} body Same build/coverage fields as postImpactedTests
+ * @param {object} body Same scope and filter fields as postImpactedTests
  * @returns {Promise<{ testPaths: string[], testNames: string[], testRunners: string[], testTags: string[], testTaskIds: string[], testProjectIds: string[] }>}
  */
 export async function postImpactedTestsFilterOptions(body) {
+  const { path, filters, config } = impactedTestsRequest(body)
   const key = `impacted-tests-filter-options:${impactedTestsScopeKey(body)}`
   return dedupedRequest(key, async () => {
-    const response = await runCatching(
-      axios.post("/metrics/impacted-tests/filter-options", body)
-    )
+    // NOTE: served by the backend but missing from openapi.yml
+    const response = await runCatching(axios.post(`${path}/filter-options`, filters, config))
     return response.data.data
   })
 }
@@ -1089,9 +1124,8 @@ export async function postImpactedTestsFilterOptions(body) {
  * @param {{
  *   groupId: string,
  *   appId: string,
- *   buildVersion?: string,
- *   commitSha?: string,
- *   baselineBuildVersion?: string,
+ *   buildId: string,
+ *   baselineBuildId: string,
  *   testResults?: string[],
  *   testProjectIds?: string[],
  *   envIds?: string[],
@@ -1107,14 +1141,22 @@ export async function postImpactedTestsFilterOptions(body) {
  * }} params
  */
 export async function getBuildChanges(params) {
-  const { page = 1, pageSize = 20, testTags: _testTags, ...rest } = params
+  const {
+    groupId,
+    appId,
+    buildId,
+    page = 1,
+    pageSize = 20,
+    testTags: _testTags,
+    ...rest
+  } = params
+  const path = buildPath(groupId, appId, buildId)
   const key = [
     "build-changes",
-    rest.groupId,
-    rest.appId,
-    rest.buildVersion,
-    rest.commitSha,
-    rest.baselineBuildVersion,
+    groupId,
+    appId,
+    buildId,
+    rest.baselineBuildId,
     rest.testResults?.join(","),
     rest.testProjectIds?.join(","),
     rest.envIds?.join(","),
@@ -1130,7 +1172,7 @@ export async function getBuildChanges(params) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/build-changes", {
+      axios.get(`${path}/changes`, {
         params: serializeListQueryParams({ ...rest, page, pageSize }),
         paramsSerializer: axiosListParamsSerializer,
       })
@@ -1142,7 +1184,7 @@ export async function getBuildChanges(params) {
   })
 }
 
-function coverageFilterKey(buildId, filters = {}) {
+function coverageFilterKey(groupId, appId, buildId, filters = {}) {
   const {
     envIds,
     branches,
@@ -1153,10 +1195,12 @@ function coverageFilterKey(buildId, filters = {}) {
     testSessionId,
     testDefinitionId,
   } = filters
-  return `${buildId}:${envIds?.join(",")}:${branches?.join(",")}:${testResults?.join(",")}:${testProjectIds?.join(",")}:${packageName}:${className}:${testSessionId}:${testDefinitionId}`
+  return `${groupId}:${appId}:${buildId}:${envIds?.join(",")}:${branches?.join(",")}:${testResults?.join(",")}:${testProjectIds?.join(",")}:${packageName}:${className}:${testSessionId}:${testDefinitionId}`
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  * @param {string} baselineBuildId
  * @param {{
@@ -1167,7 +1211,8 @@ function coverageFilterKey(buildId, filters = {}) {
  *   includeOtherBuilds?: boolean,
  * }} [filters]
  */
-export async function getChangesCoverageTreemap(buildId, baselineBuildId, filters = {}) {
+export async function getChangesCoverageTreemap(groupId, appId, buildId, baselineBuildId, filters = {}) {
+  const path = buildPath(groupId, appId, buildId)
   const {
     envIds,
     branches,
@@ -1177,6 +1222,8 @@ export async function getChangesCoverageTreemap(buildId, baselineBuildId, filter
   } = filters
   const key = [
     "changes-coverage-treemap",
+    groupId,
+    appId,
     buildId,
     baselineBuildId,
     envIds?.join(","),
@@ -1187,9 +1234,8 @@ export async function getChangesCoverageTreemap(buildId, baselineBuildId, filter
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/changes-coverage-treemap", {
+      axios.get(`${path}/changes/chart`, {
         params: serializeListQueryParams({
-          buildId,
           baselineBuildId,
           envIds,
           branches,
@@ -1204,7 +1250,8 @@ export async function getChangesCoverageTreemap(buildId, baselineBuildId, filter
   })
 }
 
-export async function getCoverageTreemap(buildId, filters = {}) {
+export async function getCoverageTreemap(groupId, appId, buildId, filters = {}) {
+  const path = buildPath(groupId, appId, buildId)
   const {
     envIds,
     branches,
@@ -1219,6 +1266,8 @@ export async function getCoverageTreemap(buildId, filters = {}) {
   } = filters
   const key = [
     "coverage-treemap",
+    groupId,
+    appId,
     buildId,
     envIds?.join(","),
     branches?.join(","),
@@ -1233,9 +1282,8 @@ export async function getCoverageTreemap(buildId, filters = {}) {
   ].join(":")
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/coverage-treemap", {
+      axios.get(`${path}/coverage-chart`, {
         params: serializeListQueryParams({
-          buildId,
           envIds,
           branches,
           testResults,
@@ -1255,16 +1303,19 @@ export async function getCoverageTreemap(buildId, filters = {}) {
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  * @param {{ envIds?: string[], branches?: string[], testResults?: string[], testProjectIds?: string[] }} [filters]
  */
-export async function getCoverageByPackage(buildId, filters = {}) {
+export async function getCoverageByPackage(groupId, appId, buildId, filters = {}) {
+  const path = buildPath(groupId, appId, buildId)
   const { testTags: _testTags, ...safeFilters } = filters
-  const key = `coverage-packages:${coverageFilterKey(buildId, safeFilters)}`
+  const key = `coverage-packages:${coverageFilterKey(groupId, appId, buildId, safeFilters)}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/coverage/by-package", {
-        params: serializeListQueryParams({ buildId, ...safeFilters }),
+      axios.get(`${path}/packages`, {
+        params: serializeListQueryParams(safeFilters),
         paramsSerializer: axiosListParamsSerializer,
       })
     )
@@ -1273,6 +1324,8 @@ export async function getCoverageByPackage(buildId, filters = {}) {
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  * @param {{
  *   packageName?: string,
@@ -1286,14 +1339,14 @@ export async function getCoverageByPackage(buildId, filters = {}) {
  *   sortOrder?: string,
  * }} [params]
  */
-export async function getCoverageByClass(buildId, params = {}) {
+export async function getCoverageByClass(groupId, appId, buildId, params = {}) {
+  const path = buildPath(groupId, appId, buildId)
   const { page = 1, pageSize = 20, sortBy, sortOrder, testTags: _testTags, ...filters } = params
-  const key = `coverage-classes:${coverageFilterKey(buildId, filters)}:${page}:${pageSize}:${sortBy ?? ""}:${sortOrder ?? ""}`
+  const key = `coverage-classes:${coverageFilterKey(groupId, appId, buildId, filters)}:${page}:${pageSize}:${sortBy ?? ""}:${sortOrder ?? ""}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/coverage/by-class", {
+      axios.get(`${path}/classes`, {
         params: serializeListQueryParams({
-          buildId,
           ...filters,
           page,
           pageSize,
@@ -1310,6 +1363,8 @@ export async function getCoverageByClass(buildId, params = {}) {
 }
 
 /**
+ * @param {string} groupId
+ * @param {string} appId
  * @param {string} buildId
  * @param {{
  *   packageName?: string,
@@ -1324,14 +1379,14 @@ export async function getCoverageByClass(buildId, params = {}) {
  *   sortOrder?: string,
  * }} [params]
  */
-export async function getCoverageMethods(buildId, params = {}) {
+export async function getCoverageMethods(groupId, appId, buildId, params = {}) {
+  const path = buildPath(groupId, appId, buildId)
   const { page = 1, pageSize = 10, testTags: _testTags, ...filters } = params
-  const key = `coverage-methods:${coverageFilterKey(buildId, filters)}:${page}:${pageSize}:${filters.sortBy ?? ""}:${filters.sortOrder ?? ""}`
+  const key = `coverage-methods:${coverageFilterKey(groupId, appId, buildId, filters)}:${page}:${pageSize}:${filters.sortBy ?? ""}:${filters.sortOrder ?? ""}`
   return dedupedRequest(key, async () => {
     const response = await runCatching(
-      axios.get("/metrics/coverage", {
+      axios.get(`${path}/methods`, {
         params: serializeListQueryParams({
-          buildId,
           ...filters,
           page,
           pageSize,

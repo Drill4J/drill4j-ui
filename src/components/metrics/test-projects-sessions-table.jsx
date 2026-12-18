@@ -22,54 +22,6 @@ import "./test-projects-sessions-table.css"
 
 const { Text } = Typography
 
-/** Same catalog as coverage-by-test-type chart (release-tracks mock). */
-export const MOCK_TEST_TYPES = {
-  auto: "Auto",
-  manual: "Manual",
-  unit: "Unit",
-  integration: "Integration",
-  e2e: "E2E",
-}
-
-/** Mock test projects until the API exposes project-grouped rows. */
-export const MOCK_TEST_PROJECTS = [
-  {
-    key: "playwright-e2e",
-    name: "Playwright E2E",
-    type: MOCK_TEST_TYPES.e2e,
-    sessionsCount: 12,
-    impactedTestsCount: 18,
-  },
-  {
-    key: "backend-api",
-    name: "backend - API tests",
-    type: MOCK_TEST_TYPES.integration,
-    sessionsCount: 8,
-    impactedTestsCount: 24,
-  },
-  {
-    key: "backend-unit",
-    name: "backend - unit tests",
-    type: MOCK_TEST_TYPES.unit,
-    sessionsCount: 24,
-    impactedTestsCount: 41,
-  },
-  {
-    key: "auth-api",
-    name: "auth - API tests",
-    type: MOCK_TEST_TYPES.integration,
-    sessionsCount: 5,
-    impactedTestsCount: 9,
-  },
-  {
-    key: "auth-unit",
-    name: "auth - unit tests",
-    type: MOCK_TEST_TYPES.unit,
-    sessionsCount: 15,
-    impactedTestsCount: 13,
-  },
-]
-
 /**
  * Top-level test-project table. Expanding a row reveals nested content
  * (sessions list, impacted tests table, etc.).
@@ -85,7 +37,7 @@ export const MOCK_TEST_PROJECTS = [
  * }} props
  */
 export function TestProjectsTable({
-  projects = MOCK_TEST_PROJECTS,
+  projects = [],
   countKey = "sessionsCount",
   countTitle = "Number of Sessions",
   renderExpanded,
@@ -179,6 +131,7 @@ export function TestProjectsTable({
  *
  * @param {{
  *   groupId: string,
+ *   appId?: string,
  *   buildId?: string,
  *   tallSkeleton?: boolean,
  *   onSessionClick: (session: object) => void,
@@ -186,27 +139,18 @@ export function TestProjectsTable({
  */
 export function TestProjectsSessionsTable({
   groupId,
+  appId,
   buildId,
   tallSkeleton = false,
   onSessionClick,
 }) {
-  const renderExpanded = useCallback(
-    () => (
-      <TestSessionsListView
-        groupId={groupId}
-        buildId={buildId}
-        tallSkeleton={tallSkeleton}
-        onRowClick={onSessionClick}
-      />
-    ),
-    [buildId, groupId, onSessionClick, tallSkeleton]
-  )
-
   return (
-    <TestProjectsTable
-      countKey="sessionsCount"
-      countTitle="Number of Sessions"
-      renderExpanded={renderExpanded}
+    <TestSessionsListView
+      groupId={groupId}
+      appId={appId}
+      buildId={buildId}
+      tallSkeleton={tallSkeleton}
+      onRowClick={onSessionClick}
     />
   )
 }

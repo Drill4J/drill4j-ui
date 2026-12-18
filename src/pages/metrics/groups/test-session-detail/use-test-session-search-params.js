@@ -69,12 +69,14 @@ function setPageParam(params, key, value, defaultValue) {
  *
  * Session results (details / test files) are build-agnostic.
  * `buildId` — selected affected build (row click); gates coverage below the builds table.
+ * `appId` — application of the selected build; build-scoped API routes need it.
  */
 export function useTestSessionSearchParams() {
   const [searchParams, setSearchParams] = useSearchParams()
   const searchString = searchParams.toString()
 
   const buildId = useMemo(() => searchParams.get("buildId") ?? undefined, [searchString])
+  const appId = useMemo(() => searchParams.get("appId") ?? undefined, [searchString])
   const path = useMemo(() => searchParams.get("path") ?? undefined, [searchString])
   const launchId = useMemo(
     () => searchParams.get("launchId") ?? undefined,
@@ -116,6 +118,7 @@ export function useTestSessionSearchParams() {
   const queryState = useMemo(
     () => ({
       buildId,
+      appId,
       path,
       launchId,
       page,
@@ -135,6 +138,7 @@ export function useTestSessionSearchParams() {
       fileResults,
     }),
     [
+      appId,
       buildId,
       buildsPage,
       buildsPageSize,
@@ -167,6 +171,9 @@ export function useTestSessionSearchParams() {
             params.delete(key)
           })
         }
+      }
+      if ("appId" in next) {
+        setOptionalParam(params, "appId", next.appId)
       }
 
       if ("path" in next) {

@@ -1,27 +1,10 @@
 import { useEffect, useState } from "react"
 import { EditOutlined, RightOutlined } from "@ant-design/icons"
-import { Modal, Skeleton } from "antd"
+import { Modal, Skeleton, message as notification } from "antd"
 import dayjs from "dayjs"
 import { Link, useParams } from "react-router-dom"
 import { getTestSessionFilterOptions } from "../../../../modules/metrics/api-metrics"
 import { TitleHelpTooltip } from "../../../../components/metrics/title-help-tooltip"
-
-const MOCK_CREATED_AT = "2026-02-18T11:24:00"
-const MOCK_COMMIT = "4f8c2ab91e06d3c7a51b"
-const MOCK_AUTHOR = "Elena Voss"
-const MOCK_BRANCH = "main"
-const MOCK_MESSAGE = "Refresh checkout coverage for the 0.2 release."
-const MOCK_PACKAGES = 36
-const MOCK_PACKAGE_DELTA = { added: 2, removed: 1 }
-const MOCK_CLASS_DELTA = { added: 14, removed: 3 }
-const MOCK_METHOD_DELTA = { added: 86, removed: 11 }
-const MOCK_TEST_PROJECTS = 4
-const MOCK_SESSIONS = 12
-const MOCK_EXECUTIONS = 1840
-const MOCK_DEPLOYMENTS = 2
-const MOCK_ENVIRONMENT_IDS = ["local", "staging", "prod"]
-const MOCK_FIRST_DEPLOYMENT = "2026-02-18T11:40:00"
-const MOCK_HEARTBEAT = dayjs().subtract(4, "minute").toISOString()
 
 function heartbeatStatus(value) {
   const parsed = dayjs(value)
@@ -46,8 +29,8 @@ function formatWhen(value) {
 }
 
 function LivenessDetails({ lastHeartbeatAt, firstDeploymentAt }) {
-  const heartbeatAt = filledText(lastHeartbeatAt, MOCK_HEARTBEAT)
-  const firstDeployment = filledText(firstDeploymentAt, MOCK_FIRST_DEPLOYMENT)
+  const heartbeatAt = lastHeartbeatAt
+  const firstDeployment = firstDeploymentAt
   const pulse = heartbeatStatus(heartbeatAt)
 
   return (
@@ -60,8 +43,8 @@ function LivenessDetails({ lastHeartbeatAt, firstDeploymentAt }) {
 }
 
 export function LivenessStatus({ lastHeartbeatAt, firstDeploymentAt }) {
-  const heartbeatAt = filledText(lastHeartbeatAt, MOCK_HEARTBEAT)
-  const firstDeployment = filledText(firstDeploymentAt, MOCK_FIRST_DEPLOYMENT)
+  const heartbeatAt = lastHeartbeatAt
+  const firstDeployment = firstDeploymentAt
   const pulse = heartbeatStatus(heartbeatAt)
 
   return (
@@ -92,18 +75,18 @@ function formatCount(value) {
   return Number(value).toLocaleString()
 }
 
-function filledText(value, mock) {
+function filledText(value) {
   const text = value == null ? "" : String(value).trim()
-  return text || mock
+  return text || "—"
 }
 
-function filledCount(value, mock, loading) {
+function filledCount(value, loading) {
   if (loading) {
     return null
   }
   const number = Number(value)
-  if (value == null || value === "" || Number.isNaN(number) || number === 0) {
-    return mock
+  if (value == null || value === "" || Number.isNaN(number)) {
+    return null
   }
   return number
 }
@@ -169,7 +152,7 @@ function Metric({ label, value, delta, hint }) {
 
 function environmentIds(build) {
   const ids = Array.isArray(build?.appEnvIds) ? build.appEnvIds.filter(Boolean) : []
-  return ids.length ? ids : MOCK_ENVIRONMENT_IDS
+  return ids
 }
 
 export function BuildHeaderIdentity({
@@ -224,7 +207,7 @@ export function BuildHeaderIdentity({
 }
 
 export function BuildVersionControl({ build, groupId, appId }) {
-  const createdAt = filledText(build?.createdAt, MOCK_CREATED_AT)
+  const createdAt = build?.createdAt
   const buildLabel = build?.buildId
     || [groupId, appId ?? build?.appId, build?.buildVersion].filter(Boolean).join(":")
 
@@ -234,11 +217,11 @@ export function BuildVersionControl({ build, groupId, appId }) {
       lastHeartbeatAt={build?.lastHeartbeatAt}
       firstDeploymentAt={build?.firstDeploymentAt}
       createdAt={createdAt}
-      commitSha={filledText(build?.commitSha, MOCK_COMMIT)}
-      author={filledText(build?.commitAuthor, MOCK_AUTHOR)}
-      branch={filledText(build?.branch, MOCK_BRANCH)}
-      committedAt={filledText(build?.committedAt, createdAt)}
-      message={filledText(build?.commitMessage, MOCK_MESSAGE)}
+      commitSha={filledText(build?.commitSha)}
+      author={filledText(build?.commitAuthor)}
+      branch={filledText(build?.branch)}
+      committedAt={build?.committedAt}
+      message={filledText(build?.commitMessage)}
     />
   )
 }
@@ -331,9 +314,10 @@ export function TestingSummary({ sessionCount, testRunCount, statsLoading }) {
           setTestProjectCount(result?.paging?.total ?? 0)
         }
       })
-      .catch(() => {
+      .catch((error) => {
         if (!cancelled) {
           setTestProjectCount(null)
+          notification.error(`Failed to load test project count. ${error.message}`)
         }
       })
       .finally(() => {
@@ -353,15 +337,15 @@ export function TestingSummary({ sessionCount, testRunCount, statsLoading }) {
       <div className="build-metrics">
         <Metric
           label="Projects"
-          value={filledCount(testProjectCount, MOCK_TEST_PROJECTS, projectsLoading)}
+          value={filledCount(testProjectCount, projectsLoading)}
         />
         <Metric
           label="Sessions"
-          value={filledCount(sessionCount, MOCK_SESSIONS, statsLoading)}
+          value={filledCount(sessionCount, statsLoading)}
         />
         <Metric
           label="Executions"
-          value={filledCount(testRunCount, MOCK_EXECUTIONS, statsLoading)}
+          value={filledCount(testRunCount, statsLoading)}
         />
       </div>
     </section>
@@ -374,7 +358,6 @@ export function TestingSummary({ sessionCount, testRunCount, statsLoading }) {
  */
 export function BuildInfo({
   build,
-  hasBaseline = false,
   exclusionsHref,
   sessionCount,
   testRunCount,
@@ -389,9 +372,9 @@ export function BuildInfo({
   }
 
   const environments = environmentIds(build)
-  const environmentCount = environments.length
-  const deploymentCount = filledCount(build.deploymentCount, MOCK_DEPLOYMENTS, false)
-  const packageCount = filledCount(build.totalPackages, MOCK_PACKAGES, false)
+  const environmentCount = Array.isArray(build.appEnvIds) ? environments.length : null
+  const deploymentCount = filledCount(build.deploymentCount, false)
+  const packageCount = filledCount(build.totalPackages, false)
 
   return (
     <section className="build-report-section">
@@ -407,9 +390,9 @@ export function BuildInfo({
             ) : null}
           </div>
           <div className="build-metrics build-metrics--scan">
-            <Metric label="Packages" value={packageCount} delta={hasBaseline ? MOCK_PACKAGE_DELTA : null} />
-            <Metric label="Classes" value={build.totalClasses} delta={hasBaseline ? MOCK_CLASS_DELTA : null} />
-            <Metric label="Methods" value={build.totalMethods} delta={hasBaseline ? MOCK_METHOD_DELTA : null} />
+            <Metric label="Packages" value={packageCount} />
+            <Metric label="Classes" value={build.totalClasses} />
+            <Metric label="Methods" value={build.totalMethods} />
           </div>
         </article>
 

@@ -38,7 +38,7 @@ function buildClassKey(packageName, className) {
 }
 
 export const BuildCoverageSection = () => {
-  const { buildId } = useParams()
+  const { groupId, appId, buildId } = useParams()
   const location = useLocation()
   const {
     baselineBuildId,
@@ -76,7 +76,7 @@ export const BuildCoverageSection = () => {
     let cancelled = false
 
     setTreemapLoading(true)
-    getCoverageTreemap(buildId, treemapFilters)
+    getCoverageTreemap(groupId, appId, buildId, treemapFilters)
       .then((data) => {
         if (!cancelled) {
           setTreemapRoots(data)
@@ -96,15 +96,15 @@ export const BuildCoverageSection = () => {
     return () => {
       cancelled = true
     }
-  }, [buildId, treemapFilters])
+  }, [groupId, appId, buildId, treemapFilters])
 
   useEffect(() => {
     let cancelled = false
     setCoverageLoading(true)
 
     Promise.all([
-      getBuildCoverageByProbes(buildId, coverageFilters),
-      getBuildCoverageByMethods(buildId, coverageFilters),
+      getBuildCoverageByProbes(groupId, appId, buildId, coverageFilters),
+      getBuildCoverageByMethods(groupId, appId, buildId, coverageFilters),
     ])
       .then(([probes, methods]) => {
         if (!cancelled) {
@@ -126,7 +126,7 @@ export const BuildCoverageSection = () => {
     return () => {
       cancelled = true
     }
-  }, [buildId, coverageFilters])
+  }, [groupId, appId, buildId, coverageFilters])
 
   // Scroll/highlight from URL scope only once when treemap data first becomes available.
   useEffect(() => {
@@ -363,6 +363,8 @@ export const BuildCoverageSection = () => {
       >
         <CoveragePackagesTitle />
         <CoverageTables
+          groupId={groupId}
+          appId={appId}
           buildId={buildId}
           coverageFilters={coverageFilters}
           treemapRoots={treemapRoots}

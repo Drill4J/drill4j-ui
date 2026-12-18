@@ -13,9 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Form, Input, Space, Typography, message } from "antd"
+import { useEffect, useState } from "react"
+import { Alert, Button, Form, Input, Select, Space, Typography, message } from "antd"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { addMockTrack, listTracks, releaseTrackPath, releaseTracksPath } from "./mock-data"
+import { getApplications } from "../../../../modules/metrics/api-metrics"
+import { listReleaseTracks, saveReleaseTrack } from "../../../../modules/metrics/api-release-tracks"
+import { releaseTrackPath, releaseTracksPath } from "./paths"
 import "./release-tracks.css"
 
 const { Title } = Typography
@@ -23,17 +26,40 @@ const { Title } = Typography
 export function CreateTrackPage() {
   const { groupId } = useParams()
   const navigate = useNavigate()
+  const [apps, setApps] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState()
 
-  const handleCreate = (values) => {
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(undefined)
+    getApplications(groupId).then((data) => {
+      if (!cancelled) setApps(data)
+    }).catch((failure) => {
+      if (!cancelled) setError(`Failed to load applications. ${failure.message}`)
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [groupId])
+
+  const handleCreate = async (values) => {
     const name = values.name.trim()
-    const duplicate = listTracks().some((track) => track.name.toLowerCase() === name.toLowerCase())
-    if (duplicate) {
-      message.error("A track with this name already exists")
-      return
+    setSaving(true)
+    try {
+      const tracks = await listReleaseTracks(groupId)
+      if (tracks.some((track) => track.trackId.toLowerCase() === name.toLowerCase())) {
+        message.error("A track with this name already exists.")
+        return
+      }
+      await saveReleaseTrack(groupId, name, values.apps ?? [])
+      message.success(`Track "${name}" created`)
+      navigate(releaseTrackPath(groupId, name))
+    } catch (failure) {
+      message.error(`Failed to create track. ${failure.message}`)
+    } finally {
+      setSaving(false)
     }
-    const track = addMockTrack(name)
-    message.success(`Track "${track.name}" created`)
-    navigate(releaseTrackPath(groupId, track.id))
   }
 
   return (
@@ -48,6 +74,7 @@ export function CreateTrackPage() {
         </p>
       </div>
 
+      {error && <Alert type="error" showIcon message={error} />}
       <Form layout="vertical" onFinish={handleCreate}>
         <Form.Item
           label="Name"
@@ -57,9 +84,13 @@ export function CreateTrackPage() {
         >
           <Input placeholder="main" style={{ maxWidth: 360 }} autoFocus />
         </Form.Item>
+        <Form.Item label="Applications" name="apps">
+          <Select mode="multiple" options={apps.map(({ appId }) => ({ value: appId, label: appId }))}
+            loading={loading} disabled={loading || !!error} style={{ maxWidth: 480 }} />
+        </Form.Item>
 
         <Space style={{ marginTop: 8 }}>
-          <Button type="primary" htmlType="submit">
+          <Button type="primary" htmlType="submit" disabled={loading || !!error} loading={saving}>
             Create track
           </Button>
           <Link to={releaseTracksPath(groupId)}>Cancel</Link>

@@ -283,6 +283,8 @@ function classColumns(
 
 /**
  * @param {{
+ *   groupId: string,
+ *   appId: string,
  *   buildId: string,
  *   packageName: string,
  *   coverageFilters: { branches?: string[], envIds?: string[], testResults?: string[] },
@@ -305,6 +307,8 @@ function classColumns(
  * }} props
  */
 export function CoverageClassesTable({
+  groupId,
+  appId,
   buildId,
   packageName,
   coverageFilters,
@@ -367,6 +371,8 @@ export function CoverageClassesTable({
 
       try {
         const result = await API.getCoverageMethods(
+          groupId,
+          appId,
           buildId,
           buildMethodsFetchParams(coverageFilters, record, page, pageSize, sortBy, sortOrder)
         )
@@ -395,7 +401,7 @@ export function CoverageClassesTable({
         }))
       }
     },
-    [buildId, coverageFilters]
+    [groupId, appId, buildId, coverageFilters]
   )
 
   const toggleMethodsPanel = useCallback(
@@ -464,7 +470,7 @@ export function CoverageClassesTable({
           sortBy,
           sortOrder
         )
-        const lookupResult = await API.getCoverageMethods(buildId, lookupParams)
+        const lookupResult = await API.getCoverageMethods(groupId, appId, buildId, lookupParams)
 
         const index = lookupResult.data.findIndex((method) => method.methodId === methodId)
         if (index === -1) {
@@ -485,6 +491,8 @@ export function CoverageClassesTable({
           targetPage === 1 && lookupResult.data.length === lookupResult.paging.total
             ? lookupResult
             : await API.getCoverageMethods(
+                groupId,
+                appId,
                 buildId,
                 buildMethodsFetchParams(
                   coverageFilters,
@@ -522,7 +530,7 @@ export function CoverageClassesTable({
         onScrollToMethodHandled?.()
       }
     },
-    [buildId, coverageFilters, methodsByClass, methodsSortBy, methodsSortOrder, onScrollToMethodHandled, scopedClassName]
+    [groupId, appId, buildId, coverageFilters, methodsByClass, methodsSortBy, methodsSortOrder, onScrollToMethodHandled, scopedClassName]
   )
 
   const handleMethodsTableChange = useCallback(
@@ -577,13 +585,13 @@ export function CoverageClassesTable({
         params.sortBy = fetchSortBy
         params.sortOrder = fetchSortOrder ?? "ASC"
       }
-      const result = await API.getCoverageByClass(buildId, params)
+      const result = await API.getCoverageByClass(groupId, appId, buildId, params)
       return {
         rows: result.data,
         total: fetchTotal ?? result.paging.total,
       }
     },
-    [buildId, coverageFilters, packageName]
+    [groupId, appId, buildId, coverageFilters, packageName]
   )
 
   useEffect(() => {

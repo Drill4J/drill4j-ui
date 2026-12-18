@@ -46,15 +46,10 @@ import {
 import { ReleaseTracksPage } from "./groups/release-tracks"
 import { CreateTrackPage } from "./groups/release-tracks/create-track"
 import { CreateMilestonePage } from "./groups/release-tracks/create-milestone"
-import { MilestoneDetailLayout } from "./groups/release-tracks/milestone-layout"
-import {
-  MilestoneApplicationsPage,
-  MilestoneChartsPage,
-  MilestoneTestsPage,
-} from "./groups/release-tracks/milestone-report"
+import { LiveMilestoneLayout } from "./groups/release-tracks/live-milestone"
 import { TrackPage } from "./groups/release-tracks/track-page"
 import { TrackTrendsPage } from "./groups/release-tracks/track-trends"
-import { getMilestone, getTrack, releaseTrackPath } from "./groups/release-tracks/mock-data"
+import { releaseTrackPath } from "./groups/release-tracks/paths"
 
 /**
  * Group is the metrics context (like Report Portal project).
@@ -115,9 +110,7 @@ export const metricsRoutes = (
         <Route path="new" handle={{ breadcrumb: "New track" }} element={<CreateTrackPage />} />
         <Route
           path=":trackId"
-          handle={{
-            breadcrumb: ({ params }) => getTrack(params.trackId)?.name ?? params.trackId,
-          }}
+          handle={{ breadcrumb: "trackId" }}
           element={<Outlet />}
         >
           <Route index element={<TrackPage />} />
@@ -138,16 +131,14 @@ export const metricsRoutes = (
             />
             <Route
               path=":milestoneId"
-              handle={{
-                breadcrumb: ({ params }) =>
-                  getMilestone(params.trackId, params.milestoneId)?.version ?? params.milestoneId,
-              }}
-              element={<MilestoneDetailLayout />}
+              handle={{ breadcrumb: "milestoneId" }}
+              element={<LiveMilestoneLayout />}
             >
-              <Route index element={<MilestoneApplicationsPage />} />
+              {/* Tabs are rendered by LiveMilestoneLayout; child routes only define tab paths. */}
+              <Route index element={null} />
               <Route path="applications" element={<Navigate to=".." replace />} />
-              <Route path="tests" element={<MilestoneTestsPage />} />
-              <Route path="charts" element={<MilestoneChartsPage />} />
+              <Route path="tests" element={null} />
+              <Route path="charts" element={null} />
             </Route>
           </Route>
         </Route>

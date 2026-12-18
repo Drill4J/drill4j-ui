@@ -29,10 +29,11 @@ import "../../pages/metrics/groups/build-detail/build-detail-layout.css"
  *
  * @param {{
  *   groupId: string,
+ *   appId: string,
  *   buildId: string,
  * }} props
  */
-export function SessionSelectedBuildPanel({ groupId, buildId }) {
+export function SessionSelectedBuildPanel({ groupId, appId, buildId }) {
   const [build, setBuild] = useState()
   const [loading, setLoading] = useState(true)
 
@@ -42,7 +43,7 @@ export function SessionSelectedBuildPanel({ groupId, buildId }) {
     const loadBuild = async () => {
       setLoading(true)
       try {
-        const detail = await API.getBuildDetail(buildId)
+        const detail = await API.getBuildDetail(groupId, appId, buildId)
         if (!cancelled) {
           setBuild(detail)
         }
@@ -62,7 +63,7 @@ export function SessionSelectedBuildPanel({ groupId, buildId }) {
     return () => {
       cancelled = true
     }
-  }, [buildId])
+  }, [groupId, appId, buildId])
 
   if (loading) {
     return <Skeleton active title={{ width: "32%" }} paragraph={{ rows: 1 }} />

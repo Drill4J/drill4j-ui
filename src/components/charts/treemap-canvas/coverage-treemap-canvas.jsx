@@ -101,12 +101,20 @@ export const CoverageTreemapCanvas = ({
       return undefined
     }
 
-    if (!params.buildId) {
-      setError("Missing a required parameter: buildId")
+    // A function endpoint builds a scoped path; the scope identifiers then leave the query.
+    const scoped = typeof apiEndpoint === "function"
+    const requiredParams = scoped ? ["groupId", "appId", "buildId"] : ["buildId"]
+    const missing = requiredParams.filter((name) => !params[name])
+    if (missing.length > 0) {
+      setError(`Missing a required parameter: ${missing.join(", ")}`)
       setData([])
       setLoading(false)
       return undefined
     }
+
+    const { groupId, appId, buildId, ...scopedQuery } = params
+    const url = scoped ? apiEndpoint(params) : apiEndpoint
+    const query = scoped ? scopedQuery : params
 
     let cancelled = false
 
@@ -114,8 +122,8 @@ export const CoverageTreemapCanvas = ({
     setLoading(true)
 
     axios
-      .get(apiEndpoint, {
-        params,
+      .get(url, {
+        params: query,
         paramsSerializer: { indexes: null },
       })
       .then((response) => {

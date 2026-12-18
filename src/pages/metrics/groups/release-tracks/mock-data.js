@@ -706,26 +706,11 @@ export function getTrackTrendPoints(trackId, baselineMilestoneId) {
   })
 }
 
-export function releaseTrackPath(groupId, trackId) {
-  return `/metrics/${encodeURIComponent(groupId)}/release-tracks/${encodeURIComponent(trackId)}`
-}
-
-export function milestonePath(groupId, trackId, milestoneId) {
-  return `${releaseTrackPath(groupId, trackId)}/milestones/${encodeURIComponent(milestoneId)}`
-}
-
-export function newMilestonePath(groupId, trackId) {
-  return `${releaseTrackPath(groupId, trackId)}/milestones/new`
-}
-
-export function trackTrendsPath(groupId, trackId) {
-  return `${releaseTrackPath(groupId, trackId)}/trends`
-}
-
-export function newTrackPath(groupId) {
-  return `${releaseTracksPath(groupId)}/new`
-}
-
-export function releaseTracksPath(groupId) {
-  return `/metrics/${encodeURIComponent(groupId)}/release-tracks`
-}
+export {
+  milestonePath,
+  newMilestonePath,
+  newTrackPath,
+  releaseTrackPath,
+  releaseTracksPath,
+  trackTrendsPath,
+} from "./paths"

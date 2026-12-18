@@ -145,7 +145,7 @@ export const BuildDetailLayout = () => {
     const loadBuild = async () => {
       setLoading(true)
       try {
-        const detail = await API.getBuildDetail(buildId)
+        const detail = await API.getBuildDetail(groupId, appId, buildId)
         if (!cancelled) {
           setBuild(detail)
         }
@@ -164,7 +164,7 @@ export const BuildDetailLayout = () => {
     return () => {
       cancelled = true
     }
-  }, [buildId])
+  }, [groupId, appId, buildId])
 
   useEffect(() => {
     let cancelled = false
@@ -172,7 +172,7 @@ export const BuildDetailLayout = () => {
     const loadStats = async () => {
       setStatsLoading(true)
       try {
-        const data = await API.getBuildTestSessionStats(buildId)
+        const data = await API.getBuildTestSessionStats(groupId, appId, buildId)
         if (!cancelled) {
           setSessionStats(data)
         }
@@ -191,7 +191,7 @@ export const BuildDetailLayout = () => {
     return () => {
       cancelled = true
     }
-  }, [buildId])
+  }, [groupId, appId, buildId])
 
   const loadSimilarBuilds = useCallback(async () => {
     if (!buildId) {
@@ -199,14 +199,14 @@ export const BuildDetailLayout = () => {
     }
     setSimilarLoading(true)
     try {
-      const data = await API.getSimilarBuilds(buildId)
+      const data = await API.getSimilarBuilds(groupId, appId, buildId)
       setSimilarBuilds(data)
     } catch (error) {
       message.error(`Failed to fetch similar builds. ${error?.message}`)
     } finally {
       setSimilarLoading(false)
     }
-  }, [buildId])
+  }, [groupId, appId, buildId])
 
   const handleOpenPicker = useCallback(() => {
     setPickerOpen(true)
@@ -224,7 +224,7 @@ export const BuildDetailLayout = () => {
     const loadBaselineBuild = async () => {
       setBaselineLoading(true)
       try {
-        const detail = await API.getBuildDetail(baselineBuildId)
+        const detail = await API.getBuildDetail(groupId, appId, baselineBuildId)
         if (!cancelled) {
           setBaselineBuild(detail)
         }
@@ -243,7 +243,7 @@ export const BuildDetailLayout = () => {
     return () => {
       cancelled = true
     }
-  }, [baselineBuildId])
+  }, [groupId, appId, baselineBuildId])
 
   useEffect(() => {
     if (baselineBuildId && similarBuilds.length === 0) {

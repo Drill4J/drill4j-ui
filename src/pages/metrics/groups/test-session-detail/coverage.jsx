@@ -40,7 +40,7 @@ function buildClassKey(packageName, className) {
   return packageName ? `${packageName}/${className}` : className
 }
 
-export const TestSessionCoverageSection = ({ buildId }) => {
+export const TestSessionCoverageSection = ({ appId, buildId }) => {
   const { groupId, testSessionId } = useParams()
   const { pathname, search } = useLocation()
   const {
@@ -89,7 +89,7 @@ export const TestSessionCoverageSection = ({ buildId }) => {
     let cancelled = false
     setTreemapLoading(true)
 
-    getCoverageTreemap(buildId, treemapFilters)
+    getCoverageTreemap(groupId, appId, buildId, treemapFilters)
       .then((data) => {
         if (!cancelled) {
           setTreemapRoots(data)
@@ -109,7 +109,7 @@ export const TestSessionCoverageSection = ({ buildId }) => {
     return () => {
       cancelled = true
     }
-  }, [buildId, treemapFilters])
+  }, [groupId, appId, buildId, treemapFilters])
 
   useEffect(() => {
     if (!buildId) {
@@ -345,6 +345,8 @@ export const TestSessionCoverageSection = ({ buildId }) => {
       <div style={{ marginTop: 24 }}>
         <CoveragePackagesTitle />
         <CoverageTables
+          groupId={groupId}
+          appId={appId}
           buildId={buildId}
           coverageFilters={coverageFilters}
           treemapRoots={treemapRoots}

@@ -160,7 +160,6 @@ export const MethodIgnoreRulesPage = () => {
   const [form] = Form.useForm()
   const [rules, setRules] = useState([])
   const [rulesPage, setRulesPage] = useState(1)
-  const [rulesTotal, setRulesTotal] = useState(0)
   const [builds, setBuilds] = useState([])
   const [buildsPage, setBuildsPage] = useState(1)
   const [buildsTotal, setBuildsTotal] = useState(0)
@@ -203,18 +202,15 @@ export const MethodIgnoreRulesPage = () => {
   const loadRules = useCallback(async () => {
     setLoadingRules(true)
     try {
-      const result = await API.getRules(groupId, appId, rulesPage, RULES_PAGE_SIZE)
-      if (!Array.isArray(result.data)) {
-        throw new Error("Invalid rules response: data must be an array")
-      }
-      setRules(result.data)
-      setRulesTotal(result.total)
+      const result = await API.getRules(groupId, appId)
+      // Rules have no id in the API; the position in the list is the row key.
+      setRules(result.map((rule, index) => ({ ...rule, key: index })))
     } catch (error) {
       message.error(`Failed to load exclusion rules. ${error.message}`)
     } finally {
       setLoadingRules(false)
     }
-  }, [appId, groupId, rulesPage])
+  }, [appId, groupId])
 
   useEffect(() => {
     loadRules()
@@ -323,7 +319,7 @@ export const MethodIgnoreRulesPage = () => {
     }
     let cancelled = false
     setLoadingBuildStats(true)
-    MetricsAPI.getBuildDetail(buildId)
+    MetricsAPI.getBuildDetail(groupId, appId, buildId)
       .then((detail) => {
         if (cancelled) {
           return
@@ -345,7 +341,7 @@ export const MethodIgnoreRulesPage = () => {
     return () => {
       cancelled = true
     }
-  }, [buildId])
+  }, [groupId, appId, buildId])
 
   const openExclusionForm = useCallback(
     (node) => {
@@ -377,20 +373,18 @@ export const MethodIgnoreRulesPage = () => {
   const handleSave = async () => {
     const values = await form.validateFields()
     try {
-      await API.createRule({
-        groupId,
-        appId,
-        classnamePattern: values.classnamePattern || undefined,
-        namePattern: values.namePattern || undefined,
-      })
+      await API.saveRules(groupId, appId, [
+        ...rules,
+        {
+          classnamePattern: values.classnamePattern || undefined,
+          namePattern: values.namePattern || undefined,
+        },
+      ])
       message.success("Exclusion rule saved")
       setEditing(false)
       form.resetFields()
-      if (rulesPage !== 1) {
-        setRulesPage(1)
-      } else {
-        await loadRules()
-      }
+      await loadRules()
+      setRulesPage(Math.ceil((rules.length + 1) / RULES_PAGE_SIZE))
       await loadTree()
     } catch (error) {
       message.error(`Failed to save exclusion rule. ${error.message}`)
@@ -409,13 +403,15 @@ export const MethodIgnoreRulesPage = () => {
         autoFocusButton: "cancel",
         onOk: async () => {
           try {
-            await API.deleteRule(groupId, appId, rule.id)
+            await API.saveRules(
+              groupId,
+              appId,
+              rules.filter((item) => item.key !== rule.key)
+            )
             message.success("Exclusion rule deleted")
-            if (rules.length === 1 && rulesPage > 1) {
-              setRulesPage((page) => page - 1)
-            } else {
-              await loadRules()
-            }
+            await loadRules()
+            const lastPage = Math.max(1, Math.ceil((rules.length - 1) / RULES_PAGE_SIZE))
+            setRulesPage((page) => Math.min(page, lastPage))
             await loadTree()
           } catch (error) {
             message.error(`Failed to delete exclusion rule. ${error.message}`)
@@ -423,7 +419,7 @@ export const MethodIgnoreRulesPage = () => {
         },
       })
     },
-    [appId, groupId, loadRules, loadTree, rules.length, rulesPage]
+    [appId, groupId, loadRules, loadTree, rules]
   )
 
   const ruleColumns = useMemo(
@@ -569,7 +565,7 @@ export const MethodIgnoreRulesPage = () => {
       )}
 
       <Table
-        rowKey="id"
+        rowKey="key"
         size="small"
         loading={loadingRules}
         dataSource={rules}
@@ -579,7 +575,6 @@ export const MethodIgnoreRulesPage = () => {
         pagination={{
           current: rulesPage,
           pageSize: RULES_PAGE_SIZE,
-          total: rulesTotal,
           onChange: setRulesPage,
           showSizeChanger: false,
         }}
